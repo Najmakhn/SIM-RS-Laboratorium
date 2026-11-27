@@ -59,12 +59,12 @@ def test_flag_otomatis_sesuai_materi():
     app, c = make_client()
     with app.app_context():
         hb = query("SELECT * FROM test_parameter WHERE nama='Hemoglobin'", one=True)
-        gds = query("SELECT * FROM test_parameter WHERE nama='Gula darah sewaktu'", one=True)
+        gds = query("SELECT * FROM test_parameter WHERE nama='Glukosa Sewaktu'", one=True)
         assert evaluate(hb, "13,5", "L")[0] == "N"
         assert evaluate(hb, "11", "L")[0] == "L" and evaluate(hb, "11", "P")[0] == "L"
         assert evaluate(hb, "12.5", "P")[0] == "N"        # rujukan beda per jenis kelamin
         assert evaluate(gds, "210", "L")[0] == "H"        # contoh GDS 210 -> H pada materi
-        assert evaluate(gds, "40", "L")[0] == "LL"
+        assert evaluate(gds, "35", "L")[0] == "LL"
 
 
 def test_budi_b05_sesuai_gambar_materi():
@@ -76,21 +76,24 @@ def test_budi_b05_sesuai_gambar_materi():
         r = query("""SELECT tp.nama, r.nilai, r.flag FROM order_result r JOIN test_parameter tp ON tp.id=r.parameter_id
                      WHERE r.order_id=?""", (o["id"],))
         d = {x["nama"]: (x["nilai"], x["flag"]) for x in r}
-        assert d["Gula darah sewaktu"] == ("210", "H") and d["Hemoglobin"] == ("13.5", "N")
+        assert d["Glukosa Sewaktu"] == ("210", "H") and d["Hemoglobin"] == ("13.5", "N")
 
 
 def test_alur_enam_langkah_end_to_end():
     app, c = make_client()
     tok = csrf(c, "/orders/baru")
+    with app.app_context():
+        tes = {r["kode"]: r["id"] for r in query("SELECT id, kode FROM lab_test WHERE kode IN ('HEM-DL','KIM-GDS')")}
     # 1. order masuk
     r = c.post("/orders/baru", data={"csrf_token": tok, "patient_id": 2, "doctor_id": 1, "asal": "IGD",
-                                     "prioritas": "cito", "test_id": [1, 2], "catatan": "uji"})
+                                     "prioritas": "cito", "test_id": [tes["HEM-DL"], tes["KIM-GDS"]],
+                                     "catatan": "uji"})
     assert r.status_code == 302
     oid = int(r.headers["Location"].rstrip("/").split("/")[-1])
     with app.app_context():
         assert query("SELECT status FROM lab_order WHERE id=?", (oid,), one=True)["status"] == "menunggu"
         b = query("SELECT total FROM billing WHERE order_id=?", (oid,), one=True)
-        assert b["total"] == 85000 + 25000            # tarif -> billing otomatis
+        assert b["total"] == 55000 + 20000            # tarif -> billing otomatis
     # langkah tidak berurutan ditolak
     c.post(f"/orders/{oid}/validasi", data={"csrf_token": tok})
     with app.app_context():
@@ -113,14 +116,15 @@ def test_alur_enam_langkah_end_to_end():
     c.post(f"/orders/{oid}/validasi", data={"csrf_token": tok})
     with app.app_context():
         assert query("SELECT status FROM lab_order WHERE id=?", (oid,), one=True)["status"] == "diperiksa"
-    data = {"csrf_token": tok, f"nilai_{pid['Hemoglobin']}": "9,0", f"nilai_{pid['Leukosit']}": "7800",
-            f"nilai_{pid['Trombosit']}": "250000", f"nilai_{pid['Hematokrit']}": "41",
-            f"nilai_{pid['Gula darah sewaktu']}": "250"}
+    nilai = {"Hemoglobin": "9,0", "Hematokrit": "44", "Eritrosit": "4,90", "Leukosit": "7800",
+             "Trombosit": "250000", "MCV": "90", "MCH": "29,5", "MCHC": "34", "RDW": "13",
+             "Glukosa Sewaktu": "250"}
+    data = {"csrf_token": tok, **{f"nilai_{pid[n]}": v for n, v in nilai.items()}}
     c.post(f"/orders/{oid}/hasil", data=data)
     with app.app_context():
         fl = {r["nama"]: r["flag"] for r in query("""SELECT tp.nama, r.flag FROM order_result r
               JOIN test_parameter tp ON tp.id=r.parameter_id WHERE r.order_id=?""", (oid,))}
-        assert fl["Hemoglobin"] == "L" and fl["Gula darah sewaktu"] == "H" and fl["Leukosit"] == "N"
+        assert fl["Hemoglobin"] == "L" and fl["Glukosa Sewaktu"] == "H" and fl["Leukosit"] == "N"
     assert c.get(f"/orders/{oid}/cetak").status_code == 302   # belum divalidasi
     # 6. validasi
     c.post(f"/orders/{oid}/validasi", data={"csrf_token": tok})
