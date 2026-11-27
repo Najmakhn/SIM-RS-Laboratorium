@@ -1,4 +1,5 @@
 """Tes alur utama SIMRS Lab:  python -m pytest -q   (atau: python tests/test_app.py)"""
+import csv
 import re
 import sqlite3
 import sys
@@ -9,6 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app import create_app  # noqa: E402
+from app.catalog import MASTER_CSV, import_master  # noqa: E402
 from app.db import daftar_migrasi, jalankan_migrasi, query  # noqa: E402
 from app.services import evaluate  # noqa: E402
 
@@ -243,6 +245,42 @@ def test_nomor_migrasi_dobel_ditolak():
     (folder / "0003_punya_sari.sql").write_text("SELECT 1;")
     with pytest.raises(RuntimeError, match="dobel"):
         daftar_migrasi(folder)
+
+
+def test_contoh_nilai_di_dataset_menghasilkan_flag_yang_benar():
+    app, c = make_client()
+    with app.app_context():
+        for r in csv.DictReader(open(MASTER_CSV, encoding="utf-8-sig")):
+            p = query("""SELECT tp.* FROM test_parameter tp JOIN lab_test t ON t.id=tp.test_id
+                         WHERE t.kode=? AND tp.nama=?""", (r["test_kode"], r["param_nama"]), one=True)
+            for jk in ("L", "P"):
+                assert evaluate(p, r["contoh_normal"], jk)[0] == "N", (r["param_nama"], jk)
+                assert evaluate(p, r["contoh_abnormal_kritis"], jk)[0] != "N", (r["param_nama"], jk)
+
+
+def test_import_master_memperbarui_tanpa_data_dobel():
+    conn = sqlite3.connect(":memory:")
+    conn.executescript((Path(MASTER_CSV).parent.parent / "schema.sql").read_text(encoding="utf-8"))
+    pertama = import_master(conn)
+    assert pertama["tes_baru"] == 20 and pertama["param_baru"] == 45
+    # CSV diubah (tarif naik), lalu diimport ulang: data diperbarui, tidak ada baris dobel
+    folder = Path(tempfile.mkdtemp())
+    teks = Path(MASTER_CSV).read_text(encoding="utf-8").replace(",Darah Lengkap,Hematologi,Darah EDTA,55000,",
+                                                               ",Darah Lengkap,Hematologi,Darah EDTA,60000,")
+    (folder / "master.csv").write_text(teks, encoding="utf-8")
+    kedua = import_master(conn, folder / "master.csv")
+    assert kedua["tes_baru"] == 0 and kedua["param_baru"] == 0 and kedua["tes_diperbarui"] == 20
+    assert conn.execute("SELECT COUNT(*) FROM test_parameter").fetchone()[0] == 45
+    assert conn.execute("SELECT tarif FROM lab_test WHERE kode='HEM-DL'").fetchone()[0] == 60000
+
+
+def test_import_master_menolak_csv_tidak_valid():
+    folder = Path(tempfile.mkdtemp())
+    baris = Path(MASTER_CSV).read_text(encoding="utf-8").splitlines()
+    (folder / "rusak.csv").write_text(baris[0] + "\n" + baris[1].replace(",angka,", ",teks,") + "\n", encoding="utf-8")
+    conn = sqlite3.connect(":memory:")
+    with pytest.raises(ValueError, match="Baris 2: tipe"):
+        import_master(conn, folder / "rusak.csv")
 
 
 if __name__ == "__main__":
