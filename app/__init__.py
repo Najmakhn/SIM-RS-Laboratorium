@@ -4,6 +4,7 @@ import secrets
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import click
 from dotenv import load_dotenv
 from flask import Flask, abort, g, redirect, request, session, url_for
 
@@ -50,6 +51,23 @@ def create_app(test_config=None):
             print("Dijalankan:", nama)
         terbaru = max((n for n, _ in database.daftar_migrasi()), default=0)
         print("Database sudah di versi terbaru:", terbaru)
+
+    @app.cli.command("import-master")
+    @click.argument("csv_path", required=False)
+    def import_master_cmd(csv_path=None):
+        """Masukkan/perbarui katalog pemeriksaan dari CSV (default: data/master_lab_test.csv)."""
+        import sqlite3
+
+        from .catalog import import_master
+        conn = sqlite3.connect(app.config["DATABASE"])
+        try:
+            hasil = import_master(conn, csv_path)
+        except (FileNotFoundError, ValueError) as e:
+            raise click.ClickException(str(e))
+        finally:
+            conn.close()
+        print(f"Pemeriksaan: {hasil['tes_baru']} baru, {hasil['tes_diperbarui']} diperbarui")
+        print(f"Parameter  : {hasil['param_baru']} baru, {hasil['param_diperbarui']} diperbarui")
 
     # ---- sesi, peran, CSRF ------------------------------------------------
     @app.before_request
