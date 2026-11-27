@@ -93,10 +93,12 @@ simrs-lab/
 ├── run.py                # titik masuk
 ├── schema.sql            # skema database
 ├── migrations/          # perubahan skema bernomor (0001_..., 0002_...)
+├── data/master_lab_test.csv  # master katalog pemeriksaan + parameter + nilai rujukan
 ├── requirements.txt
 ├── app/
 │   ├── __init__.py       # app factory, CSRF, filter template
 │   ├── db.py             # koneksi SQLite
+│   ├── catalog.py        # import master katalog dari CSV
 │   ├── services.py       # flag otomatis, penomoran, status
 │   ├── seed.py           # data contoh (14 hari + antrian hari ini)
 │   ├── routes/           # dashboard, orders, patients, master, billing, reports, auth
@@ -120,6 +122,23 @@ erDiagram
   lab_order ||--o{ status_log : "jejak"
   user ||--o{ status_log : "oleh"
 ```
+
+## Master katalog pemeriksaan (dataset CSV)
+
+Daftar jenis pemeriksaan, parameter, dan nilai rujukan disimpan di `data/master_lab_test.csv` (satu baris = satu parameter).
+File ini menjadi sumber tunggal katalog: `init-db` dan database baru otomatis membangun katalog dari file ini.
+
+Untuk memperbarui katalog di database yang sudah ada **tanpa menghapus data order dan pasien**:
+
+```bash
+flask --app run import-master                      # pakai data/master_lab_test.csv
+flask --app run import-master path/ke/file_lain.csv
+```
+
+Pemeriksaan dicocokkan berdasarkan `test_kode`, parameter berdasarkan `param_nama` di dalam pemeriksaannya. Yang sudah ada diperbarui, yang belum ada ditambahkan.
+Sebelum disimpan, isi CSV dicek dulu (kolom wajib, tipe `angka`/`pilihan`, angka valid, `nilai_normal` termasuk pilihan). Kalau ada yang salah, import dibatalkan dan nomor barisnya ditampilkan.
+Database yang dibuat sebelum katalog ini dipakai masih berisi katalog contoh lama (kode `DL`, `GDS`, dan seterusnya). Jalankan `flask --app run init-db` sekali supaya katalognya ikut berganti. Datanya memang data contoh, jadi aman di-reset.
+Kolom `contoh_normal` dan `contoh_abnormal_kritis` tidak disimpan ke database, tetapi dipakai tes otomatis untuk memastikan flag H/L/HH/LL/A tetap benar.
 
 ## Mengubah struktur database (migration)
 
