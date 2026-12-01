@@ -1,0 +1,46 @@
+test_kode,test_nama,kategori,jenis_sampel,tarif,aktif,urutan,param_nama,satuan,tipe,ref_min_l,ref_max_l,ref_min_p,ref_max_p,krit_min,krit_max,pilihan,nilai_normal,desimal,contoh_normal,contoh_abnormal_kritis
+HEM-DL,Darah Lengkap,Hematologi,Darah EDTA,55000,1,1,Hemoglobin,g/dL,angka,13.0,17.0,12.0,15.0,7.0,20.0,,,1,14.5,6.5
+HEM-DL,Darah Lengkap,Hematologi,Darah EDTA,55000,1,2,Hematokrit,%,angka,40.0,50.0,36.0,46.0,20.0,60.0,,,1,44.0,18.0
+HEM-DL,Darah Lengkap,Hematologi,Darah EDTA,55000,1,3,Eritrosit,10^6/µL,angka,4.50,5.50,4.00,5.00,,,,,2,4.90,2.10
+HEM-DL,Darah Lengkap,Hematologi,Darah EDTA,55000,1,4,Leukosit,/µL,angka,4000,10000,4000,10000,2000,30000,,,0,7500,35000
+HEM-DL,Darah Lengkap,Hematologi,Darah EDTA,55000,1,5,Trombosit,/µL,angka,150000,400000,150000,400000,20000,1000000,,,0,250000,15000
+HEM-DL,Darah Lengkap,Hematologi,Darah EDTA,55000,1,6,MCV,fL,angka,80.0,100.0,80.0,100.0,,,,,1,90.0,60.0
+HEM-DL,Darah Lengkap,Hematologi,Darah EDTA,55000,1,7,MCH,pg,angka,27.0,32.0,27.0,32.0,,,,,1,29.5,18.0
+HEM-DL,Darah Lengkap,Hematologi,Darah EDTA,55000,1,8,MCHC,g/dL,angka,32.0,36.0,32.0,36.0,,,,,1,34.0,28.0
+HEM-DL,Darah Lengkap,Hematologi,Darah EDTA,55000,1,9,RDW,%,angka,11.5,14.5,11.5,14.5,,,,,1,13.0,20.0
+HEM-HJ,Hitung Jenis Leukosit,Hematologi,Darah EDTA,30000,1,1,Basofil,%,angka,0,1,0,1,,,,,0,0,5
+HEM-HJ,Hitung Jenis Leukosit,Hematologi,Darah EDTA,30000,1,2,Eosinofil,%,angka,1,3,1,3,,,,,0,2,15
+HEM-HJ,Hitung Jenis Leukosit,Hematologi,Darah EDTA,30000,1,3,Neutrofil Batang,%,angka,2,6,2,6,,,,,0,4,15
+HEM-HJ,Hitung Jenis Leukosit,Hematologi,Darah EDTA,30000,1,4,Neutrofil Segmen,%,angka,50,70,50,70,,,,,0,60,90
+HEM-HJ,Hitung Jenis Leukosit,Hematologi,Darah EDTA,30000,1,5,Limfosit,%,angka,20,40,20,40,,,,,0,30,70
+HEM-HJ,Hitung Jenis Leukosit,Hematologi,Darah EDTA,30000,1,6,Monosit,%,angka,2,8,2,8,,,,,0,5,20
+HEM-LED,Laju Endap Darah (LED),Hematologi,Darah EDTA,20000,1,1,LED,mm/jam,angka,0,15,0,20,,,,,0,10,90
+HEM-BT,Masa Perdarahan (BT),Hematologi,Darah Kapiler,15000,1,1,Masa Perdarahan,menit,angka,1,3,1,3,,10,,,0,2,12
+HEM-CT,Masa Pembekuan (CT),Hematologi,Darah Vena,15000,1,1,Masa Pembekuan,menit,angka,5,15,5,15,,25,,,0,9,30
+KIM-GDS,Glukosa Darah Sewaktu,Kimia Klinik,Serum,20000,1,1,Glukosa Sewaktu,mg/dL,angka,70,140,70,140,40,500,,,0,110,520
+KIM-GDP,Glukosa Darah Puasa,Kimia Klinik,Serum,20000,1,1,Glukosa Puasa,mg/dL,angka,70,100,70,100,40,500,,,0,90,35
+KIM-KOL,Kolesterol Total,Kimia Klinik,Serum,30000,1,1,Kolesterol Total,mg/dL,angka,0,200,0,200,,,,,0,180,320
+KIM-HDL,Kolesterol HDL,Kimia Klinik,Serum,35000,1,1,Kolesterol HDL,mg/dL,angka,40,100,50,100,,,,,0,55,20
+KIM-LDL,Kolesterol LDL,Kimia Klinik,Serum,35000,1,1,Kolesterol LDL,mg/dL,angka,0,130,0,130,,,,,0,100,220
+KIM-TG,Trigliserida,Kimia Klinik,Serum,35000,1,1,Trigliserida,mg/dL,angka,0,150,0,150,,1000,,,0,120,1100
+KIM-UA,Asam Urat,Kimia Klinik,Serum,25000,1,1,Asam Urat,mg/dL,angka,3.4,7.0,2.4,6.0,,,,,1,5.5,12.5
+KIM-KRE,Kreatinin,Kimia Klinik,Serum,30000,1,1,Kreatinin,mg/dL,angka,0.70,1.30,0.60,1.10,,10.00,,,2,1.00,11.50
+KIM-UR,Ureum,Kimia Klinik,Serum,30000,1,1,Ureum,mg/dL,angka,10,50,10,50,,200,,,0,30,220
+KIM-SGOT,SGOT (AST),Kimia Klinik,Serum,35000,1,1,SGOT (AST),U/L,angka,0,50,0,35,,1000,,,0,28,1200
+KIM-SGPT,SGPT (ALT),Kimia Klinik,Serum,35000,1,1,SGPT (ALT),U/L,angka,0,50,0,35,,1000,,,0,30,1100
+KIM-BIL,Bilirubin Total,Kimia Klinik,Serum,30000,1,1,Bilirubin Total,mg/dL,angka,0.2,1.2,0.2,1.2,,15.0,,,1,0.8,16.0
+KIM-ALB,Albumin,Kimia Klinik,Serum,30000,1,1,Albumin,g/dL,angka,3.5,5.0,3.5,5.0,1.5,,,,1,4.2,1.2
+KIM-ELE,Elektrolit,Kimia Klinik,Serum,60000,1,1,Natrium,mmol/L,angka,135,145,135,145,120,160,,,0,140,115
+KIM-ELE,Elektrolit,Kimia Klinik,Serum,60000,1,2,Kalium,mmol/L,angka,3.5,5.0,3.5,5.0,2.5,6.5,,,1,4.2,7.0
+KIM-ELE,Elektrolit,Kimia Klinik,Serum,60000,1,3,Klorida,mmol/L,angka,98,107,98,107,80,120,,,0,102,125
+URN-L,Urin Lengkap,Urinalisis,Urin,40000,1,1,Warna,,pilihan,,,,,,,Kuning muda|Kuning|Kuning tua|Merah|Coklat,Kuning,0,Kuning,Merah
+URN-L,Urin Lengkap,Urinalisis,Urin,40000,1,2,Kejernihan,,pilihan,,,,,,,Jernih|Agak keruh|Keruh,Jernih,0,Jernih,Keruh
+URN-L,Urin Lengkap,Urinalisis,Urin,40000,1,3,pH,,angka,4.5,8.0,4.5,8.0,,,,,1,6.0,9.0
+URN-L,Urin Lengkap,Urinalisis,Urin,40000,1,4,Berat Jenis,,angka,1.005,1.030,1.005,1.030,,,,,3,1.015,1.040
+URN-L,Urin Lengkap,Urinalisis,Urin,40000,1,5,Protein,,pilihan,,,,,,,Negatif|Trace|+1|+2|+3,Negatif,0,Negatif,+3
+URN-L,Urin Lengkap,Urinalisis,Urin,40000,1,6,Glukosa Urin,,pilihan,,,,,,,Negatif|Trace|+1|+2|+3,Negatif,0,Negatif,+3
+URN-L,Urin Lengkap,Urinalisis,Urin,40000,1,7,Keton,,pilihan,,,,,,,Negatif|Trace|+1|+2|+3,Negatif,0,Negatif,+3
+URN-L,Urin Lengkap,Urinalisis,Urin,40000,1,8,Bilirubin Urin,,pilihan,,,,,,,Negatif|+1|+2|+3,Negatif,0,Negatif,+3
+URN-L,Urin Lengkap,Urinalisis,Urin,40000,1,9,Leukosit Esterase,,pilihan,,,,,,,Negatif|Trace|+1|+2|+3,Negatif,0,Negatif,+3
+URN-L,Urin Lengkap,Urinalisis,Urin,40000,1,10,Leukosit Sedimen,/LPB,angka,0,5,0,5,,,,,0,3,50
+URN-L,Urin Lengkap,Urinalisis,Urin,40000,1,11,Eritrosit Sedimen,/LPB,angka,0,2,0,2,,,,,0,1,30
