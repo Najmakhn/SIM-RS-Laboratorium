@@ -260,7 +260,7 @@ def test_contoh_nilai_di_dataset_menghasilkan_flag_yang_benar():
 
 def test_import_master_memperbarui_tanpa_data_dobel():
     conn = sqlite3.connect(":memory:")
-    conn.executescript((Path(MASTER_CSV).parent.parent / "schema.sql").read_text(encoding="utf-8"))
+    conn.executescript((Path(__file__).resolve().parent.parent / "schema.sql").read_text(encoding="utf-8"))
     pertama = import_master(conn)
     assert pertama["tes_baru"] == 20 and pertama["param_baru"] == 45
     # CSV diubah (tarif naik), lalu diimport ulang: data diperbarui, tidak ada baris dobel

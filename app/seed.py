@@ -1,4 +1,4 @@
-"""Data contoh: katalog pemeriksaan (dari data/master_lab_test.csv), pasien, dokter, dan order 14 hari terakhir."""
+"""Data contoh: katalog pemeriksaan (dari dataset_master_lab.csv), pasien, dokter, dan order 14 hari terakhir."""
 import random
 from datetime import date, datetime, timedelta
 
@@ -70,7 +70,7 @@ def seed_all(conn):
     for nama, sp in DOKTER:
         conn.execute("INSERT INTO doctor(nama,spesialis) VALUES (?,?)", (nama, sp))
 
-    # --- katalog pemeriksaan (sumber tunggal: data/master_lab_test.csv) -------
+    # --- katalog pemeriksaan (sumber tunggal: dataset_master_lab.csv) ---------
     import_master(conn)
 
     # --- pasien ----------------------------------------------------------------

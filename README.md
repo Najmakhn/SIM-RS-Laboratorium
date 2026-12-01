@@ -93,7 +93,7 @@ simrs-lab/
 ├── run.py                # titik masuk
 ├── schema.sql            # skema database
 ├── migrations/          # perubahan skema bernomor (0001_..., 0002_...)
-├── data/master_lab_test.csv  # master katalog pemeriksaan + parameter + nilai rujukan
+├── dataset_master_lab.csv  # master katalog pemeriksaan + parameter + nilai rujukan
 ├── requirements.txt
 ├── app/
 │   ├── __init__.py       # app factory, CSRF, filter template
@@ -125,13 +125,13 @@ erDiagram
 
 ## Master katalog pemeriksaan (dataset CSV)
 
-Daftar jenis pemeriksaan, parameter, dan nilai rujukan disimpan di `data/master_lab_test.csv` (satu baris = satu parameter).
+Daftar jenis pemeriksaan, parameter, dan nilai rujukan disimpan di `dataset_master_lab.csv` (satu baris = satu parameter).
 File ini menjadi sumber tunggal katalog: `init-db` dan database baru otomatis membangun katalog dari file ini.
 
 Untuk memperbarui katalog di database yang sudah ada **tanpa menghapus data order dan pasien**:
 
 ```bash
-flask --app run import-master                      # pakai data/master_lab_test.csv
+flask --app run import-master                      # pakai dataset_master_lab.csv
 flask --app run import-master path/ke/file_lain.csv
 ```
 

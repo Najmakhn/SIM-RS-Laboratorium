@@ -55,7 +55,7 @@ def create_app(test_config=None):
     @app.cli.command("import-master")
     @click.argument("csv_path", required=False)
     def import_master_cmd(csv_path=None):
-        """Masukkan/perbarui katalog pemeriksaan dari CSV (default: data/master_lab_test.csv)."""
+        """Masukkan/perbarui katalog pemeriksaan dari CSV (default: dataset_master_lab.csv)."""
         import sqlite3
 
         from .catalog import import_master

@@ -3,7 +3,7 @@ import csv
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MASTER_CSV = ROOT / "data" / "master_lab_test.csv"
+MASTER_CSV = ROOT / "dataset_master_lab.csv"
 
 KOLOM_WAJIB = ["test_kode", "test_nama", "kategori", "jenis_sampel", "tarif", "aktif", "urutan",
                "param_nama", "satuan", "tipe", "ref_min_l", "ref_max_l", "ref_min_p", "ref_max_p",
