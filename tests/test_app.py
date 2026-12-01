@@ -1,4 +1,5 @@
 """Tes alur utama SIMRS Lab:  python -m pytest -q   (atau: python tests/test_app.py)"""
+import csv
 import re
 import sqlite3
 import sys
@@ -9,6 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app import create_app  # noqa: E402
+from app.catalog import MASTER_CSV, import_master  # noqa: E402
 from app.db import daftar_migrasi, jalankan_migrasi, query  # noqa: E402
 from app.services import evaluate  # noqa: E402
 
@@ -59,12 +61,12 @@ def test_flag_otomatis_sesuai_materi():
     app, c = make_client()
     with app.app_context():
         hb = query("SELECT * FROM test_parameter WHERE nama='Hemoglobin'", one=True)
-        gds = query("SELECT * FROM test_parameter WHERE nama='Gula darah sewaktu'", one=True)
+        gds = query("SELECT * FROM test_parameter WHERE nama='Glukosa Sewaktu'", one=True)
         assert evaluate(hb, "13,5", "L")[0] == "N"
         assert evaluate(hb, "11", "L")[0] == "L" and evaluate(hb, "11", "P")[0] == "L"
         assert evaluate(hb, "12.5", "P")[0] == "N"        # rujukan beda per jenis kelamin
         assert evaluate(gds, "210", "L")[0] == "H"        # contoh GDS 210 -> H pada materi
-        assert evaluate(gds, "40", "L")[0] == "LL"
+        assert evaluate(gds, "35", "L")[0] == "LL"
 
 
 def test_budi_b05_sesuai_gambar_materi():
@@ -76,21 +78,24 @@ def test_budi_b05_sesuai_gambar_materi():
         r = query("""SELECT tp.nama, r.nilai, r.flag FROM order_result r JOIN test_parameter tp ON tp.id=r.parameter_id
                      WHERE r.order_id=?""", (o["id"],))
         d = {x["nama"]: (x["nilai"], x["flag"]) for x in r}
-        assert d["Gula darah sewaktu"] == ("210", "H") and d["Hemoglobin"] == ("13.5", "N")
+        assert d["Glukosa Sewaktu"] == ("210", "H") and d["Hemoglobin"] == ("13.5", "N")
 
 
 def test_alur_enam_langkah_end_to_end():
     app, c = make_client()
     tok = csrf(c, "/orders/baru")
+    with app.app_context():
+        tes = {r["kode"]: r["id"] for r in query("SELECT id, kode FROM lab_test WHERE kode IN ('HEM-DL','KIM-GDS')")}
     # 1. order masuk
     r = c.post("/orders/baru", data={"csrf_token": tok, "patient_id": 2, "doctor_id": 1, "asal": "IGD",
-                                     "prioritas": "cito", "test_id": [1, 2], "catatan": "uji"})
+                                     "prioritas": "cito", "test_id": [tes["HEM-DL"], tes["KIM-GDS"]],
+                                     "catatan": "uji"})
     assert r.status_code == 302
     oid = int(r.headers["Location"].rstrip("/").split("/")[-1])
     with app.app_context():
         assert query("SELECT status FROM lab_order WHERE id=?", (oid,), one=True)["status"] == "menunggu"
         b = query("SELECT total FROM billing WHERE order_id=?", (oid,), one=True)
-        assert b["total"] == 85000 + 25000            # tarif -> billing otomatis
+        assert b["total"] == 55000 + 20000            # tarif -> billing otomatis
     # langkah tidak berurutan ditolak
     c.post(f"/orders/{oid}/validasi", data={"csrf_token": tok})
     with app.app_context():
@@ -113,14 +118,15 @@ def test_alur_enam_langkah_end_to_end():
     c.post(f"/orders/{oid}/validasi", data={"csrf_token": tok})
     with app.app_context():
         assert query("SELECT status FROM lab_order WHERE id=?", (oid,), one=True)["status"] == "diperiksa"
-    data = {"csrf_token": tok, f"nilai_{pid['Hemoglobin']}": "9,0", f"nilai_{pid['Leukosit']}": "7800",
-            f"nilai_{pid['Trombosit']}": "250000", f"nilai_{pid['Hematokrit']}": "41",
-            f"nilai_{pid['Gula darah sewaktu']}": "250"}
+    nilai = {"Hemoglobin": "9,0", "Hematokrit": "44", "Eritrosit": "4,90", "Leukosit": "7800",
+             "Trombosit": "250000", "MCV": "90", "MCH": "29,5", "MCHC": "34", "RDW": "13",
+             "Glukosa Sewaktu": "250"}
+    data = {"csrf_token": tok, **{f"nilai_{pid[n]}": v for n, v in nilai.items()}}
     c.post(f"/orders/{oid}/hasil", data=data)
     with app.app_context():
         fl = {r["nama"]: r["flag"] for r in query("""SELECT tp.nama, r.flag FROM order_result r
               JOIN test_parameter tp ON tp.id=r.parameter_id WHERE r.order_id=?""", (oid,))}
-        assert fl["Hemoglobin"] == "L" and fl["Gula darah sewaktu"] == "H" and fl["Leukosit"] == "N"
+        assert fl["Hemoglobin"] == "L" and fl["Glukosa Sewaktu"] == "H" and fl["Leukosit"] == "N"
     assert c.get(f"/orders/{oid}/cetak").status_code == 302   # belum divalidasi
     # 6. validasi
     c.post(f"/orders/{oid}/validasi", data={"csrf_token": tok})
@@ -239,6 +245,42 @@ def test_nomor_migrasi_dobel_ditolak():
     (folder / "0003_punya_sari.sql").write_text("SELECT 1;")
     with pytest.raises(RuntimeError, match="dobel"):
         daftar_migrasi(folder)
+
+
+def test_contoh_nilai_di_dataset_menghasilkan_flag_yang_benar():
+    app, c = make_client()
+    with app.app_context():
+        for r in csv.DictReader(open(MASTER_CSV, encoding="utf-8-sig")):
+            p = query("""SELECT tp.* FROM test_parameter tp JOIN lab_test t ON t.id=tp.test_id
+                         WHERE t.kode=? AND tp.nama=?""", (r["test_kode"], r["param_nama"]), one=True)
+            for jk in ("L", "P"):
+                assert evaluate(p, r["contoh_normal"], jk)[0] == "N", (r["param_nama"], jk)
+                assert evaluate(p, r["contoh_abnormal_kritis"], jk)[0] != "N", (r["param_nama"], jk)
+
+
+def test_import_master_memperbarui_tanpa_data_dobel():
+    conn = sqlite3.connect(":memory:")
+    conn.executescript((Path(__file__).resolve().parent.parent / "schema.sql").read_text(encoding="utf-8"))
+    pertama = import_master(conn)
+    assert pertama["tes_baru"] == 20 and pertama["param_baru"] == 45
+    # CSV diubah (tarif naik), lalu diimport ulang: data diperbarui, tidak ada baris dobel
+    folder = Path(tempfile.mkdtemp())
+    teks = Path(MASTER_CSV).read_text(encoding="utf-8").replace(",Darah Lengkap,Hematologi,Darah EDTA,55000,",
+                                                               ",Darah Lengkap,Hematologi,Darah EDTA,60000,")
+    (folder / "master.csv").write_text(teks, encoding="utf-8")
+    kedua = import_master(conn, folder / "master.csv")
+    assert kedua["tes_baru"] == 0 and kedua["param_baru"] == 0 and kedua["tes_diperbarui"] == 20
+    assert conn.execute("SELECT COUNT(*) FROM test_parameter").fetchone()[0] == 45
+    assert conn.execute("SELECT tarif FROM lab_test WHERE kode='HEM-DL'").fetchone()[0] == 60000
+
+
+def test_import_master_menolak_csv_tidak_valid():
+    folder = Path(tempfile.mkdtemp())
+    baris = Path(MASTER_CSV).read_text(encoding="utf-8").splitlines()
+    (folder / "rusak.csv").write_text(baris[0] + "\n" + baris[1].replace(",angka,", ",teks,") + "\n", encoding="utf-8")
+    conn = sqlite3.connect(":memory:")
+    with pytest.raises(ValueError, match="Baris 2: tipe"):
+        import_master(conn, folder / "rusak.csv")
 
 
 if __name__ == "__main__":

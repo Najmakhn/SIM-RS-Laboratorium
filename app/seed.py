@@ -1,69 +1,11 @@
-"""Data contoh: katalog pemeriksaan, pasien, dokter, dan order 14 hari terakhir."""
+"""Data contoh: katalog pemeriksaan (dari dataset_master_lab.csv), pasien, dokter, dan order 14 hari terakhir."""
 import random
 from datetime import date, datetime, timedelta
 
 from werkzeug.security import generate_password_hash
 
+from .catalog import import_master
 from .services import evaluate, int_to_rm, log_status, ref_text
-
-# kode, nama, kategori, jenis sampel, tarif
-TESTS = [
-    ("DL",    "Darah Lengkap",       "Hematologi",    "Darah EDTA",   85000),
-    ("GDS",   "Gula Darah Sewaktu",  "Kimia Klinik",  "Serum",        25000),
-    ("GDP",   "Gula Darah Puasa",    "Kimia Klinik",  "Serum",        25000),
-    ("HBA1C", "HbA1c",               "Kimia Klinik",  "Darah EDTA",  180000),
-    ("LIP",   "Profil Lipid",        "Kimia Klinik",  "Serum",       120000),
-    ("GIN",   "Fungsi Ginjal",       "Kimia Klinik",  "Serum",        70000),
-    ("HAT",   "Fungsi Hati",         "Kimia Klinik",  "Serum",        75000),
-    ("URAT",  "Asam Urat",           "Kimia Klinik",  "Serum",        30000),
-    ("ELEK",  "Elektrolit",          "Kimia Klinik",  "Serum",       110000),
-    ("UL",    "Urin Lengkap",        "Urinalisis",    "Urin",         45000),
-]
-NEG = "Negatif|Trace|+1|+2|+3"
-# test_kode: (nama, satuan, tipe, (minL,maxL), (minP,maxP), (krit_min,krit_max), pilihan, normal, desimal)
-N = None
-PARAMS = {
-    "DL": [
-        ("Hemoglobin", "g/dL", "angka", (13, 17), (12, 16), (7, 20), N, N, 1),
-        ("Leukosit", "/µL", "angka", (4000, 10000), (4000, 10000), (2000, 30000), N, N, 0),
-        ("Trombosit", "/µL", "angka", (150000, 400000), (150000, 400000), (20000, 1000000), N, N, 0),
-        ("Hematokrit", "%", "angka", (40, 52), (37, 47), (20, 60), N, N, 0),
-    ],
-    "GDS": [("Gula darah sewaktu", "mg/dL", "angka", (N, 200), (N, 200), (50, 500), N, N, 0)],
-    "GDP": [("Gula darah puasa", "mg/dL", "angka", (70, 100), (70, 100), (50, 400), N, N, 0)],
-    "HBA1C": [("HbA1c", "%", "angka", (4.0, 5.6), (4.0, 5.6), (N, N), N, N, 1)],
-    "LIP": [
-        ("Kolesterol total", "mg/dL", "angka", (N, 200), (N, 200), (N, N), N, N, 0),
-        ("HDL", "mg/dL", "angka", (40, N), (50, N), (N, N), N, N, 0),
-        ("LDL", "mg/dL", "angka", (N, 130), (N, 130), (N, N), N, N, 0),
-        ("Trigliserida", "mg/dL", "angka", (N, 150), (N, 150), (N, 1000), N, N, 0),
-    ],
-    "GIN": [
-        ("Ureum", "mg/dL", "angka", (10, 50), (10, 50), (N, N), N, N, 0),
-        ("Kreatinin", "mg/dL", "angka", (0.7, 1.3), (0.6, 1.1), (N, 10), N, N, 2),
-    ],
-    "HAT": [
-        ("SGOT (AST)", "U/L", "angka", (N, 37), (N, 31), (N, N), N, N, 0),
-        ("SGPT (ALT)", "U/L", "angka", (N, 42), (N, 32), (N, N), N, N, 0),
-    ],
-    "URAT": [("Asam urat", "mg/dL", "angka", (3.4, 7.0), (2.4, 5.7), (N, N), N, N, 1)],
-    "ELEK": [
-        ("Natrium", "mmol/L", "angka", (135, 145), (135, 145), (120, 160), N, N, 0),
-        ("Kalium", "mmol/L", "angka", (3.5, 5.0), (3.5, 5.0), (2.5, 6.5), N, N, 1),
-        ("Klorida", "mmol/L", "angka", (98, 107), (98, 107), (N, N), N, N, 0),
-    ],
-    "UL": [
-        ("Warna", "", "pilihan", (N, N), (N, N), (N, N), "Kuning muda|Kuning|Kuning tua|Merah|Coklat", "Kuning", 0),
-        ("Kejernihan", "", "pilihan", (N, N), (N, N), (N, N), "Jernih|Agak keruh|Keruh", "Jernih", 0),
-        ("pH", "", "angka", (4.5, 8.0), (4.5, 8.0), (N, N), N, N, 1),
-        ("Berat jenis", "", "angka", (1.003, 1.030), (1.003, 1.030), (N, N), N, N, 3),
-        ("Protein", "", "pilihan", (N, N), (N, N), (N, N), NEG, "Negatif", 0),
-        ("Glukosa", "", "pilihan", (N, N), (N, N), (N, N), NEG, "Negatif", 0),
-        ("Keton", "", "pilihan", (N, N), (N, N), (N, N), NEG, "Negatif", 0),
-        ("Leukosit sedimen", "/LPB", "angka", (0, 5), (0, 5), (N, N), N, N, 0),
-        ("Eritrosit sedimen", "/LPB", "angka", (0, 2), (0, 2), (N, N), N, N, 0),
-    ],
-}
 
 NAMA = [
     ("Budi Santoso", "L"), ("Siti Rahmawati", "P"), ("Agus Prasetyo", "L"), ("Dewi Lestari", "P"),
@@ -128,15 +70,8 @@ def seed_all(conn):
     for nama, sp in DOKTER:
         conn.execute("INSERT INTO doctor(nama,spesialis) VALUES (?,?)", (nama, sp))
 
-    # --- katalog pemeriksaan -------------------------------------------------
-    for kode, nama, kat, smp, tarif in TESTS:
-        tid = conn.execute("INSERT INTO lab_test(kode,nama,kategori,jenis_sampel,tarif) VALUES (?,?,?,?,?)",
-                           (kode, nama, kat, smp, tarif)).lastrowid
-        for i, (pn, sat, tipe, rl, rp, kr, pil, nrm, dec) in enumerate(PARAMS[kode], 1):
-            conn.execute(
-                """INSERT INTO test_parameter(test_id,nama,satuan,tipe,ref_min_l,ref_max_l,ref_min_p,ref_max_p,
-                   krit_min,krit_max,pilihan,nilai_normal,desimal,urutan) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                (tid, pn, sat, tipe, rl[0], rl[1], rp[0], rp[1], kr[0], kr[1], pil, nrm, dec, i))
+    # --- katalog pemeriksaan (sumber tunggal: dataset_master_lab.csv) ---------
+    import_master(conn)
 
     # --- pasien ----------------------------------------------------------------
     today = date.today()
@@ -213,8 +148,12 @@ def seed_all(conn):
                          (t(100), rng.choice(["Tunai", "QRIS", "Transfer", "BPJS", "Asuransi"]), oid))
         return oid
 
-    paket = [["DL"], ["GDS"], ["UL"], ["DL", "GDS"], ["LIP"], ["GIN"], ["HAT"], ["URAT"],
-             ["HBA1C"], ["ELEK"], ["DL", "GIN"], ["LIP", "GDP"], ["GDP", "HBA1C"], ["DL", "UL"]]
+    LIPID = ["KIM-KOL", "KIM-HDL", "KIM-LDL", "KIM-TG"]
+    GINJAL = ["KIM-UR", "KIM-KRE"]
+    HATI = ["KIM-SGOT", "KIM-SGPT"]
+    paket = [["HEM-DL"], ["KIM-GDS"], ["URN-L"], ["HEM-DL", "KIM-GDS"], LIPID, GINJAL, HATI, ["KIM-UA"],
+             ["HEM-LED"], ["KIM-ELE"], ["HEM-DL"] + GINJAL, LIPID + ["KIM-GDP"], ["KIM-GDP", "KIM-UA"],
+             ["HEM-DL", "URN-L"], ["HEM-DL", "HEM-HJ"], ["KIM-BIL", "KIM-ALB"]]
     catatan = ["Kontrol rutin DM", "Demam 3 hari", "Pra operasi", "Medical check up", "Nyeri sendi",
                "Evaluasi fungsi ginjal", "Hipertensi", None, None]
     pids = list(patients)
@@ -232,20 +171,20 @@ def seed_all(conn):
     budi = conn.execute("SELECT id FROM patient WHERE no_rm='00-12-34'").fetchone()["id"]
     others = [p for p in pids if p != budi]
     plan = [
-        (1, rng.choice(others), ["DL"], "selesai"),
-        (2, rng.choice(others), ["LIP"], "selesai"),
-        (3, rng.choice(others), ["GIN"], "diperiksa"),
-        (4, rng.choice(others), ["HBA1C"], "sampel_diambil"),
-        (5, budi, ["DL", "GDS"], "diperiksa"),
-        (6, rng.choice(others), ["ELEK"], "dipanggil"),
-        (7, rng.choice(others), ["GDS"], "menunggu"),
-        (8, rng.choice(others), ["HAT", "URAT"], "menunggu"),
-        (9, rng.choice(others), ["UL"], "menunggu"),
-        (10, rng.choice(others), ["DL", "GDS"], "menunggu"),
+        (1, rng.choice(others), ["HEM-DL"], "selesai"),
+        (2, rng.choice(others), LIPID, "selesai"),
+        (3, rng.choice(others), GINJAL, "diperiksa"),
+        (4, rng.choice(others), ["HEM-LED"], "sampel_diambil"),
+        (5, budi, ["HEM-DL", "KIM-GDS"], "diperiksa"),
+        (6, rng.choice(others), ["KIM-ELE"], "dipanggil"),
+        (7, rng.choice(others), ["KIM-GDS"], "menunggu"),
+        (8, rng.choice(others), HATI + ["KIM-UA"], "menunggu"),
+        (9, rng.choice(others), ["URN-L"], "menunggu"),
+        (10, rng.choice(others), ["HEM-DL", "KIM-GDS"], "menunggu"),
     ]
     for seq, pid, kodes, st in plan:
         fixed = {"Hemoglobin": "13.5", "Leukosit": "7800", "Trombosit": "250000", "Hematokrit": "41",
-                 "Gula darah sewaktu": "210"} if pid == budi else None
+                 "Glukosa Sewaktu": "210"} if pid == budi else None
         make_order(today, seq, pid, kodes, st, (7, 30 + seq * 4), fixed=fixed,
                    prioritas="cito" if seq == 10 else "rutin",
                    asal="IGD" if seq == 10 else "Rawat Jalan",
