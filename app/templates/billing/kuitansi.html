@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Kuitansi {{ b.no_order }}{% endblock %}
+{% import "_macros.html" as m with context %}
+{% block content %}
+<div class="no-print flex justify-between items-center"><h1 class="font-headline text-headline-lg">Kuitansi Pembayaran</h1>
+  <div class="flex gap-2"><button onclick="window.print()" class="btn btn-primary">{{ m.ico('print') }}Cetak</button><a href="{{ url_for('billing.detail', bid=b.id) }}" class="btn btn-outline">Kembali</a></div></div>
+<article class="print-area card max-w-[640px] w-full mx-auto p-8 bg-white">
+  <header class="flex items-center justify-between pb-3 border-b-2 border-light-primary"><div class="flex items-center gap-2 text-light-primary">{{ m.ico('monitor_heart', 28) }}<b class="font-headline text-title-lg">{{ HOSPITAL|upper }}</b></div>
+    <div class="text-right font-mono text-mono-sm">{{ b.no_order }}<br>{{ pays[-1].waktu if pays else '' }}</div></header>
+  <h2 class="font-headline text-title-lg text-center my-4">KUITANSI</h2>
+  <p class="font-body text-body-md">Telah diterima dari <b>{{ b.pasien }}</b> ({{ b.no_rm }}, {{ b.penjamin }}) pembayaran jasa laboratorium:</p>
+  <table class="w-full my-4 font-body text-body-md border-collapse">{% for i in items %}<tr class="border-b border-light-outline-variant"><td class="py-1.5">{{ i.nama }}</td><td class="py-1.5 text-right font-mono">{{ i.tarif|rp }}</td></tr>{% endfor %}
+    <tr><td class="py-1.5 text-light-on-surface-variant">Diskon</td><td class="py-1.5 text-right font-mono">− {{ b.diskon|rp }}</td></tr>
+    <tr class="font-bold"><td class="py-1.5">Total</td><td class="py-1.5 text-right font-mono">{{ b.total|rp }}</td></tr>
+    <tr><td class="py-1.5">Dibayar ({{ pays|map(attribute='metode')|unique|join(', ') }})</td><td class="py-1.5 text-right font-mono">{{ b.dibayar|rp }}</td></tr>
+    <tr><td class="py-1.5">Status</td><td class="py-1.5 text-right">{{ S.PAY_CHIP[b.status][0] }}</td></tr></table>
+  <div class="text-right mt-10 font-body text-body-sm"><p>Kasir</p><div class="h-12"></div><p class="font-bold border-t border-light-outline w-44 ml-auto pt-1">{{ pays[-1].kasir if pays and pays[-1].kasir else '-' }}</p></div>
+</article>
+{% endblock %}

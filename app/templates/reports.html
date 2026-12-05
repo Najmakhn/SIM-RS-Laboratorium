@@ -1,24 +1,57 @@
-{% extends "base.html" %}{% block title %}Laporan{% endblock %}
-{% block content %}
+{% extends "base.html" %}{% block title %}Laporan & Mutu{% endblock %}
 {% import "_macros.html" as m with context %}
-<div class="pagehead"><div><h1>Laporan laboratorium</h1><p>Rekap order per periode, dapat diekspor ke CSV.</p></div>
-  <a class="btn btn-outline-primary" href="{{ url_for('reports.export', dari=dari, sampai=sampai, status=st) }}"><i class="bi bi-download me-1"></i>Ekspor CSV</a></div>
-<div class="row g-3 mb-3">
-  {% for ic, n, l in [('clipboard2-pulse', ringkas.order, 'Total order'), ('patch-check', ringkas.selesai, 'Selesai'), ('exclamation-triangle', ringkas.abnormal, 'Order dengan hasil abnormal'), ('cash-stack', ringkas.pendapatan|rp, 'Nilai tagihan')] %}
-  <div class="col-6 col-xl-3"><div class="card stat"><div class="ic"><i class="bi bi-{{ ic }}"></i></div><div><div class="n mono">{{ n }}</div><div class="l">{{ l }}</div></div></div></div>{% endfor %}
-</div>
-<div class="card">
-  <div class="card-b border-bottom"><form class="row g-2 align-items-end" method="get">
-    <div class="col-md-3"><label class="form-label">Dari</label><input type="date" class="form-control" name="dari" value="{{ dari }}"></div>
-    <div class="col-md-3"><label class="form-label">Sampai</label><input type="date" class="form-control" name="sampai" value="{{ sampai }}"></div>
-    <div class="col-md-3"><label class="form-label">Status</label><select class="form-select" name="status"><option value="">Semua</option>
-      {% for k, v in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if st == k }}>{{ v.label }}</option>{% endfor %}</select></div>
-    <div class="col-auto"><button class="btn btn-primary">Tampilkan</button></div></form></div>
-  {% if rows %}<div class="table-responsive"><table class="tbl"><thead><tr><th>Tanggal</th><th>Order</th><th>Pasien</th><th>Pemeriksaan</th><th>Status</th><th class="num">Abnormal</th><th class="num">Total</th></tr></thead><tbody>
-  {% for r in rows %}<tr><td class="sub mono">{{ r.tgl_order|tgl }}</td>
-    <td class="mono"><a class="rowlink" href="{{ url_for('orders.detail', oid=r.id) }}">{{ r.no_order }}</a></td>
-    <td>{{ r.pasien }}<div class="sub mono">{{ r.no_rm }}</div></td><td class="sub">{{ r.tests }}</td><td>{{ m.badge(r.status) }}</td>
-    <td class="num">{{ r.n_abn or '–' }}</td><td class="num">{{ r.total|rp }}</td></tr>{% endfor %}</tbody></table></div>
-  {% else %}{{ m.empty('inbox', 'Tidak ada data pada periode ini.') }}{% endif %}
-</div>
+{% block content %}
+{% call m.page_head('Laporan, Inventaris & Mutu', 'Analitik turnaround time (TAT), stok reagen, quality control (QC), serta ekspor laporan PDF & Excel') %}
+  <a href="{{ url_for('reports.export', periode=per, status=st, dokter=dok) }}" class="btn btn-outline">{{ m.ico('table_view') }}Ekspor Excel</a>
+  <button onclick="window.print()" class="btn btn-primary">{{ m.ico('print') }}Cetak Laporan PDF</button>{% endcall %}
+{% set mtab = 'reports' %}{% include "master/_tabs.html" %}
+
+<form method="get" class="no-print card p-4 flex flex-wrap items-center gap-2">
+  <select name="periode" class="input w-auto" onchange="this.form.submit()">{% for k, v in [('hari_ini','Hari Ini (' ~ now.day ~ ' ' ~ S.BULAN[now.month-1] ~ ' ' ~ now.year ~ ')'),('7hari','7 Hari Terakhir'),('bulan','Bulan ' ~ S.BULAN_PANJANG[now.month-1] ~ ' ' ~ now.year)] %}<option value="{{ k }}" {{ 'selected' if per == k }}>{{ v }}</option>{% endfor %}</select>
+  <select name="status" class="input w-auto" onchange="this.form.submit()"><option value="">Semua Status Order</option>{% for k, v in STATUS.items() if k != 'batal' %}<option value="{{ k }}" {{ 'selected' if st == k }}>{{ v.label }}</option>{% endfor %}</select>
+  <select name="dokter" class="input w-auto" onchange="this.form.submit()"><option value="">Semua Dokter Pengirim</option>{% for d in doctors %}<option value="{{ d.id }}" {{ 'selected' if dok == d.id }}>{{ d.nama }}</option>{% endfor %}</select>
+</form>
+
+<section class="grid grid-cols-2 lg:grid-cols-5 gap-gutter-md">
+  <article class="card p-4"><span class="font-label text-label-md text-light-on-surface-variant">Jumlah Order</span><p class="font-headline text-headline-md tabular-nums mt-1">{{ kpi.order }}</p><span class="font-body text-body-sm text-light-on-surface-variant">Sinkron Dashboard</span></article>
+  <article class="card p-4"><span class="font-label text-label-md text-light-on-surface-variant">Total Pendapatan</span><p class="font-headline text-headline-md tabular-nums mt-1">{{ kpi.pendapatan|rp }}</p><span class="font-body text-body-sm text-light-on-surface-variant">Sinkron Billing</span></article>
+  <article class="card p-4"><span class="font-label text-label-md text-light-on-surface-variant">Rata-rata TAT</span><p class="font-headline text-headline-md tabular-nums mt-1 {{ 'text-success' if kpi.tat and kpi.tat < 60 else 'text-warning' if kpi.tat }}">{{ kpi.tat }} mnt</p><span class="font-body text-body-sm text-light-on-surface-variant">Target &lt; 60 mnt</span></article>
+  <article class="card p-4"><span class="font-label text-label-md text-light-on-surface-variant">Sampel Ditolak</span><p class="font-headline text-headline-md tabular-nums mt-1 {{ 'text-warning' if kpi.tolak }}">{{ kpi.tolak }}</p><span class="font-body text-body-sm text-light-on-surface-variant">{{ (kpi.top_alasan ~ ' (' ~ kpi.tolak_pct ~ '%)') if kpi.tolak else 'Tidak ada' }}</span></article>
+  <article class="card p-4"><span class="font-label text-label-md text-light-on-surface-variant">Nilai Kritis</span><p class="font-headline text-headline-md tabular-nums mt-1 {{ 'text-critical' if kpi.kritis }}">{{ kpi.kritis }}</p><span class="font-body text-body-sm text-light-on-surface-variant">{{ ('Dilaporkan rata-rata ' ~ kpi.lapor ~ ' mnt') if kpi.lapor is not none else 'Belum ada laporan' }}</span></article>
+</section>
+
+<section class="grid xl:grid-cols-12 gap-4 items-start">
+  <div class="xl:col-span-4 card overflow-hidden"><div class="section-h"><h2 class="font-title text-title-lg">Pemeriksaan Terbanyak &amp; Kinerja</h2></div>
+    {% if top %}<ul class="p-5 flex flex-col gap-4">{% for t in top %}<li><div class="flex justify-between font-body text-body-md"><span>{{ t.nama }} <span class="font-mono text-mono-sm text-light-on-surface-variant">({{ t.kode }})</span></span><b class="tabular-nums">{{ t.n }} order</b></div>
+      <div class="h-2 mt-1.5 rounded-full bg-light-surface-container-high overflow-hidden"><div class="h-full rounded-full bg-light-primary" style="width: {{ (t.n / top[0].n * 100)|round|int }}%"></div></div></li>{% endfor %}</ul>
+    {% else %}{{ m.empty('bar_chart', 'Belum ada data pemeriksaan.') }}{% endif %}</div>
+
+  <div class="xl:col-span-8 card overflow-hidden" id="qc"><div class="section-h flex flex-wrap items-center justify-between gap-2"><h2 class="font-title text-title-lg">Inventaris Reagen &amp; QC Harian</h2>
+    <span class="font-body text-body-sm text-light-on-surface-variant">QC Levey-Jennings • 20 titik terakhir</span></div>
+    <div class="p-5 grid md:grid-cols-3 gap-3">{% for c in charts %}
+      {% set tone = {'success': 'bg-success-container text-on-success-container', 'warning': 'bg-warning-container text-on-warning-container', 'critical': 'bg-critical-container text-on-critical-container', 'info': 'bg-info-container text-on-info-container'}[c.kind] %}
+      <div class="rounded-md border border-light-outline-variant p-3"><div class="flex items-center justify-between"><span class="font-label text-label-md">{{ c.analit }}</span><span class="px-2 py-0.5 rounded-full font-label text-label-sm {{ tone }}">{{ c.label }}</span></div>
+        <svg viewBox="0 0 {{ c.W }} {{ c.H }}" class="w-full mt-2" role="img" aria-label="Grafik Levey-Jennings {{ c.analit }}">
+          {% for k, y in c.lines.items() %}<line x1="0" x2="{{ c.W }}" y1="{{ y }}" y2="{{ y }}" stroke="{{ '#2D4CC8' if k == 0 else '#BA1A1A' if k|abs == 3 else '#B45309' if k|abs == 2 else '#E2E6F3' }}" stroke-width="{{ 1.2 if k == 0 else 1 }}" {{ 'stroke-dasharray="4 3"' if k != 0 }}/>{% endfor %}
+          <polyline points="{{ c.path }}" fill="none" stroke="#3E63DD" stroke-width="1.6"/>
+          {% for x, y, bad in c.points %}<circle cx="{{ x }}" cy="{{ y }}" r="{{ 3 if bad else 2 }}" fill="{{ '#BA1A1A' if bad else '#2D4CC8' }}"/>{% endfor %}</svg>
+        <p class="font-mono text-mono-sm text-light-on-surface-variant mt-1">Terakhir {{ c.last }} • mean {{ c.mean }}</p></div>{% endfor %}</div>
+    {% if g.user.role in ('admin','analis') %}<form method="post" action="{{ url_for('reports.qc_simpan') }}" class="no-print px-5 pb-4 flex flex-wrap items-end gap-2">{{ m.csrf() }}
+      <label><span class="lbl">Input QC hari ini</span><select name="analit" class="input input-sm mt-1 w-auto">{% for c in charts %}<option>{{ c.analit }}</option>{% endfor %}</select></label>
+      <input name="nilai" class="input input-sm font-mono w-28" placeholder="Nilai" inputmode="decimal" required><button class="btn btn-outline btn-sm">Catat QC</button></form>{% endif %}
+    <ul class="divide-y divide-light-outline-variant border-t border-light-outline-variant">{% for r in reagents %}{% set low = r.stok <= r.stok_min %}
+      <li class="px-5 py-3 flex flex-wrap items-center justify-between gap-3"><div><p class="font-body text-body-md">{{ r.nama }}</p>
+        <p class="font-body text-body-sm {{ 'text-warning' if low else 'text-light-on-surface-variant' }}">{{ 'Stok menipis — ' if low }}Sisa {{ r.stok|num }} {{ r.satuan }} (Min. {{ r.stok_min|num }}){% if r.catatan and not low %} • {{ r.catatan }}{% endif %}{% if r.reorder_at %} • pesan ulang diminta {{ r.reorder_at|jam }}{% endif %}</p></div>
+        <div class="no-print flex items-center gap-2">
+          {% if low and not r.reorder_at and g.user.role in ('admin','analis') %}<form method="post" action="{{ url_for('reports.reorder', rid=r.id) }}">{{ m.csrf() }}<button class="btn btn-primary btn-sm">Pesan Ulang</button></form>{% endif %}
+          {% if g.user.role in ('admin','analis') %}<form method="post" action="{{ url_for('reports.stok', rid=r.id) }}" class="flex gap-1">{{ m.csrf() }}<input name="tambah" type="number" class="input input-sm w-20 font-mono" placeholder="+stok"><button class="btn btn-outline btn-sm">Terima</button></form>{% endif %}
+          <span class="{{ S.CHIP }}{{ 'bg-warning-container text-on-warning-container' if low else 'bg-success-container text-on-success-container' }}">{{ 'Menipis' if low else 'Aman' }}</span></div></li>{% endfor %}</ul>
+  </div>
+</section>
+
+<section class="card overflow-hidden"><div class="section-h"><h2 class="font-title text-title-lg">Rincian Order ({{ rows|length }})</h2></div>
+  {% if rows %}<div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead class="bg-light-surface-container-low"><tr><th class="th">Tanggal</th><th class="th">No. Order</th><th class="th">Pasien</th><th class="th">Pemeriksaan</th><th class="th">Status</th><th class="th text-right">Total</th></tr></thead>
+    <tbody class="divide-y divide-light-outline-variant">{% for r in rows[:100] %}<tr><td class="td font-mono text-mono-sm">{{ r.tgl_order|tgl }} {{ r.tgl_order|jam }}</td><td class="td"><a class="link-mono" href="{{ url_for('orders.detail', oid=r.id) }}">{{ r.no_order }}</a></td>
+      <td class="td font-body text-body-md">{{ r.pasien }}<span class="block text-body-sm text-light-on-surface-variant">{{ r.dokter }}</span></td><td class="td font-body text-body-sm text-light-on-surface-variant">{{ r.tests }}</td><td class="td">{{ m.chip(r.status) }}</td><td class="td text-right font-mono tabular-nums">{{ r.total|rp }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ m.empty('inbox', 'Tidak ada order pada periode ini.') }}{% endif %}</section>
 {% endblock %}

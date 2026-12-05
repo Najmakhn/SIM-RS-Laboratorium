@@ -5,7 +5,8 @@ from flask import (Blueprint, abort, current_app, flash, g, redirect, render_tem
                    url_for)
 from werkzeug.security import check_password_hash
 
-from ..db import query
+from ..db import execute, get_db, query
+from ..services import audit, now_str
 
 bp = Blueprint("auth", __name__)
 
@@ -27,7 +28,7 @@ def _terkunci(username):
 
 
 def roles_required(*roles):
-    """Batasi akses route berdasarkan peran pengguna."""
+    """Batasi route berdasarkan peran (RBAC)."""
     def deco(fn):
         @wraps(fn)
         def wrapper(*a, **kw):
@@ -53,15 +54,22 @@ def login():
             session.clear()
             session["uid"] = u["id"]
             session.permanent = True  # pakai batas waktu PERMANENT_SESSION_LIFETIME
+            db = get_db()
+            db.execute("UPDATE user SET last_login=? WHERE id=?", (now_str(), u["id"]))
+            audit(db, u["id"], "login", u["username"])
+            db.commit()
             nxt = request.args.get("next", "")
             return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("dashboard.index"))
         jumlah, _ = _catatan_gagal().get(username, (0, 0.0))
         _catatan_gagal()[username] = (jumlah + 1, time.time())
-        flash("Username atau password salah.", "danger")
+        flash("Username atau password salah, atau akun nonaktif.", "danger")
     return render_template("login.html")
 
 
 @bp.route("/logout", methods=["POST"])
 def logout():
+    db = get_db()
+    audit(db, g.user["id"], "logout", g.user["username"])
+    db.commit()
     session.clear()
     return redirect(url_for("auth.login"))

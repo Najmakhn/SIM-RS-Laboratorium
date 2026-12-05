@@ -1,43 +1,69 @@
 {% extends "base.html" %}{% block title %}Order Baru{% endblock %}
+{% import "_macros.html" as m with context %}
 {% block content %}
-<div class="pagehead"><div><h1>Order laboratorium baru</h1>
-  <p>Langkah 1: order masuk dari dokter. Tagihan dihitung otomatis dari tarif pemeriksaan.</p></div></div>
-<form method="post" class="row g-3">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <div class="col-lg-8">
-    <div class="card mb-3"><div class="card-h"><h2>Pasien &amp; dokter pengirim</h2></div><div class="card-b row g-3">
-      <div class="col-12 position-relative">
-        <label class="form-label" for="pasien-q">Pasien</label>
-        <input type="hidden" id="patient_id" name="patient_id" value="{{ selected.id if selected else '' }}">
-        <input id="pasien-q" class="form-control" autocomplete="off" placeholder="Ketik nama atau No. RM…"
-               value="{{ (selected.nama ~ ' (' ~ selected.no_rm ~ ')') if selected else '' }}">
-        <div id="pasien-ac" class="ac" hidden></div>
-        <div class="form-text">Belum terdaftar? <a href="{{ url_for('patients.baru') }}">Daftarkan pasien baru</a>.</div>
+{% set tab = 'baru' %}{% include "orders/_tabs.html" %}
+<form method="post" id="order-form" class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+  {{ m.csrf() }}
+  <div class="xl:col-span-8 flex flex-col gap-4">
+    <section class="card">
+      <div class="section-h"><h2 class="font-title text-title-lg text-light-on-surface">Identitas Pasien &amp; Klinis</h2></div>
+      <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="md:col-span-2 relative"><label class="lbl" for="pasien-q">Cari / Autocomplete Pasien</label>
+          <input type="hidden" id="patient_id" name="patient_id" value="{{ selected.id if selected else '' }}">
+          <input id="pasien-q" class="input mt-1.5" autocomplete="off" placeholder="Ketik nama, NIK, atau No. RM..." value="{{ selected.nama if selected else '' }}">
+          <div id="pasien-ac" hidden class="absolute left-0 right-0 top-full mt-1 card z-30 overflow-hidden shadow-lg"></div></div>
+        <div><label class="lbl" for="no-rm">No. Rekam Medis</label>
+          <input id="no-rm" class="input mt-1.5 bg-light-surface-container font-mono" readonly value="{{ selected.no_rm if selected else '' }}" placeholder="Terisi otomatis">
+          <p class="font-body text-body-sm text-light-on-surface-variant mt-1">Penjamin: <b id="pasien-pj" data-pj="{{ selected.penjamin if selected else 'Umum' }}">{{ selected.penjamin if selected else '—' }}</b>
+            • <a href="{{ url_for('patients.baru') }}" class="text-light-primary hover:underline">Pasien baru?</a></p></div>
+        <div><label class="lbl" for="asal">Asal Order</label>
+          <div class="grid grid-cols-2 gap-2 mt-1.5"><select id="asal" name="asal" class="input">{% for a in ASAL %}<option {{ 'selected' if form.get('asal') == a }}>{{ a }}</option>{% endfor %}</select>
+            <input name="unit_asal" list="units" class="input" placeholder="Poli / ruang" value="{{ form.get('unit_asal','') }}">
+            <datalist id="units">{% for u in units %}<option value="{{ u }}">{% endfor %}</datalist></div></div>
+        <div><label class="lbl" for="doctor_id">Dokter Pengirim</label>
+          <select id="doctor_id" name="doctor_id" required class="input mt-1.5"><option value="">Pilih dokter...</option>
+            {% for d in doctors %}<option value="{{ d.id }}" {{ 'selected' if form.get('doctor_id') == d.id|string }}>{{ d.nama }}</option>{% endfor %}</select></div>
+        <div><label class="lbl" for="prioritas">Prioritas Pemeriksaan</label>
+          <select id="prioritas" name="prioritas" class="input mt-1.5">{% for k, v in PRIORITAS.items() %}<option value="{{ k }}" {{ 'selected' if form.get('prioritas') == k }}>{{ v.opsi }}</option>{% endfor %}</select></div>
+        <div><label class="lbl" for="persiapan">Persiapan Pasien</label>
+          <select id="persiapan" name="persiapan" class="input mt-1.5"><option>Non-Puasa</option><option {{ 'selected' if form.get('persiapan','').startswith('Puasa') }}>Puasa (10–12 Jam)</option></select></div>
+        <div><label class="lbl" for="diagnosa">Diagnosa Kerja (ICD-10)</label>
+          <input id="diagnosa" name="diagnosa" list="icd" class="input mt-1.5" placeholder="Mis. E11.9 — Diabetes Mellitus Tipe 2" value="{{ form.get('diagnosa','') }}">
+          <datalist id="icd">{% for i in icd %}<option value="{{ i }}">{% endfor %}</datalist></div>
       </div>
-      <div class="col-md-6"><label class="form-label">Dokter pengirim</label>
-        <select class="form-select" name="doctor_id" required><option value="">Pilih dokter…</option>
-          {% for d in doctors %}<option value="{{ d.id }}" {{ 'selected' if form.get('doctor_id') == d.id|string }}>{{ d.nama }} — {{ d.spesialis }}</option>{% endfor %}</select></div>
-      <div class="col-md-3"><label class="form-label">Asal pasien</label>
-        <select class="form-select" name="asal">{% for a in ASAL %}<option {{ 'selected' if form.get('asal') == a }}>{{ a }}</option>{% endfor %}</select></div>
-      <div class="col-md-3"><label class="form-label">Prioritas</label>
-        <select class="form-select" name="prioritas"><option value="rutin">Rutin</option>
-          <option value="cito" {{ 'selected' if form.get('prioritas') == 'cito' }}>Cito (segera)</option></select></div>
-      <div class="col-12"><label class="form-label">Catatan klinis</label>
-        <input class="form-control" name="catatan" maxlength="200" value="{{ form.get('catatan','') }}" placeholder="Mis. kontrol DM, demam 3 hari, pra operasi"></div>
-    </div></div>
-    <div class="card"><div class="card-h"><h2>Jenis pemeriksaan</h2></div><div class="card-b">
-      {% for kat, items in tests|groupby('kategori') %}
-        <div class="sub fw-semibold mb-2 {{ 'mt-3' if not loop.first }}">{{ kat }}</div>
-        <div class="row g-2">{% for t in items %}<div class="col-md-6"><label class="pick">
-          <input class="form-check-input mt-1" type="checkbox" name="test_id" value="{{ t.id }}" data-tarif="{{ t.tarif }}" {{ 'checked' if t.id in picked }}>
-          <span><span class="nm">{{ t.nama }}</span><span class="tf d-block">{{ t.jenis_sampel }} · {{ t.tarif|rp }}</span></span></label></div>{% endfor %}</div>
-      {% endfor %}
-    </div></div>
+    </section>
+    <section class="card">
+      <div class="section-h flex flex-wrap items-center justify-between gap-2"><h3 class="font-title text-title-lg text-light-on-surface">Pilih Pemeriksaan &amp; Paket (Multi-Select)</h3>
+        <div class="flex flex-wrap gap-2">{% for p in pkgs %}<button type="button" class="btn btn-outline btn-sm" data-paket='{{ p.ids|tojson }}' title="{{ p.deskripsi }}">{{ m.ico('inventory_2', 16) }}{{ p.nama }}</button>{% endfor %}</div></div>
+      <div class="p-5 flex flex-col gap-4">
+        {% for kat, items in tests|groupby('kategori') %}
+        <div><p class="font-label text-label-md text-light-on-surface-variant mb-2">{{ kat|upper }}</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {% for t in items %}
+        <label class="flex items-start gap-3 p-3 rounded border border-light-outline-variant cursor-pointer hover:bg-light-surface-container-low has-[:checked]:border-light-primary has-[:checked]:bg-light-secondary-container/50">
+          <input type="checkbox" name="test_id" value="{{ t.id }}" class="mt-1 rounded border-light-outline text-light-primary focus:ring-light-primary" {{ 'checked' if t.id in picked }}
+                 data-umum="{{ t.tarif }}" data-bpjs="{{ t.tarif_bpjs if t.tarif_bpjs is not none else t.tarif }}" data-asuransi="{{ t.tarif_asuransi if t.tarif_asuransi is not none else t.tarif }}" data-tabung="{{ t.tabung.split(' ')[0] }}">
+          <span class="flex-1 min-w-0"><span class="font-label text-label-lg text-light-on-surface block">{{ t.nama }}</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant block">{{ t.kode }} • {{ t.jenis_sampel }}</span></span>
+          <span class="font-mono text-mono-md tabular-nums text-light-on-surface" data-harga>{{ t.tarif|rp }}</span>
+        </label>{% endfor %}
+        </div></div>{% endfor %}
+      </div>
+      <div class="px-5 pb-5"><label class="lbl" for="catatan">Catatan Klinis (Opsional)</label>
+        <textarea id="catatan" name="catatan" rows="2" class="input mt-1.5" placeholder="Catatan tambahan untuk petugas pengambil sampel atau analis...">{{ form.get('catatan','') }}</textarea></div>
+    </section>
   </div>
-  <div class="col-lg-4"><div class="card position-sticky" style="top:76px"><div class="card-h"><h2>Ringkasan</h2></div><div class="card-b">
-    <div class="bill mb-3"><div class="rp">Rp</div><div><small>Input billing: tarif pemeriksaan</small><b id="total-tarif" class="fs-5 mono">Rp 0</b></div></div>
-    <p class="sub"><span id="jumlah-tes">0</span> pemeriksaan dipilih. Nomor order, kode antrian, dan tagihan dibuat otomatis saat disimpan.</p>
-    <button class="btn btn-primary w-100 py-2"><i class="bi bi-send me-1"></i>Kirim order ke lab</button>
-  </div></div></div>
+  <aside class="xl:col-span-4 card xl:sticky xl:top-4">
+    <div class="section-h"><h2 class="font-title text-title-lg text-light-on-surface">Ringkasan Order</h2></div>
+    <dl class="p-5 flex flex-col gap-3 font-body text-body-md">
+      <div class="flex justify-between gap-3"><dt class="text-light-on-surface-variant">Penjamin</dt><dd id="sum-pj" class="font-label text-label-lg">—</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-light-on-surface-variant">Jumlah Item</dt><dd id="sum-n" class="font-label text-label-lg">0 Pemeriksaan</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-light-on-surface-variant">Kebutuhan Tabung</dt><dd id="sum-tabung" class="font-label text-label-lg text-right">—</dd></div>
+      <div class="flex justify-between gap-3 pt-3 border-t border-light-outline-variant"><dt class="text-light-on-surface-variant">Estimasi Tarif</dt><dd id="sum-total" class="font-headline text-headline-md tabular-nums">Rp 0</dd></div>
+    </dl>
+    <div class="px-5 pb-5 flex flex-col gap-2">
+      <button class="btn btn-primary py-2.5">{{ m.ico('save') }}Simpan Order</button>
+      <a href="{{ url_for('orders.index') }}" class="btn btn-outline">Batal</a>
+      <p class="font-body text-body-sm text-light-on-surface-variant">Tersimpan langsung ke database SIMRS Lab &amp; diteruskan ke modul Billing.</p></div>
+  </aside>
 </form>
 {% endblock %}

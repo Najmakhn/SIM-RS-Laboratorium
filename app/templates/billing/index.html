@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block title %}Billing{% endblock %}
+{% import "_macros.html" as m with context %}
+{% block content %}
+{% call m.page_head('Billing & Pembayaran', 'Tagihan otomatis dari order, diskon, metode bayar (Tunai, QRIS, Transfer, Asuransi), serta klaim BPJS Kesehatan') %}{% endcall %}
+<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+  {% for label, key, tone in [('Total Tagihan', 'semua', ''), ('Sudah Lunas', 'lunas', 'text-success'), ('Bayar Sebagian (DP)', 'sebagian', 'text-info'), ('Belum Dibayar', 'belum', 'text-warning')] %}
+  <article class="card p-4"><span class="font-label text-label-md text-light-on-surface-variant">{{ label }}{% if key == 'semua' %} ({{ sums.semua[1] }} Order){% else %} ({{ sums[key][1] }}){% endif %}</span>
+    <p class="font-headline text-headline-md {{ tone or 'text-light-on-surface' }} tabular-nums mt-1">{{ sums[key][0]|rp }}</p></article>{% endfor %}
+</section>
+<section class="card overflow-hidden">
+  <form method="get" class="p-4 border-b border-light-outline-variant bg-light-surface-container-low flex flex-wrap items-center gap-2">
+    <input type="search" name="q" value="{{ q }}" placeholder="Cari pasien, No. RM, atau no. order..." class="input w-auto min-w-[300px]">
+    <select name="periode" class="input w-auto" onchange="this.form.submit()">{% for k, v in [('hari_ini','Hari ini'),('7hari','7 hari terakhir'),('bulan','Bulan ini'),('semua','Semua')] %}<option value="{{ k }}" {{ 'selected' if per == k }}>{{ v }}</option>{% endfor %}</select>
+    <select name="status" class="input w-auto" onchange="this.form.submit()"><option value="">Semua Status Bayar</option><option value="lunas" {{ 'selected' if st == 'lunas' }}>Lunas</option><option value="sebagian" {{ 'selected' if st == 'sebagian' }}>Sebagian</option><option value="belum" {{ 'selected' if st == 'belum' }}>Belum dibayar</option></select>
+    <select name="metode" class="input w-auto" onchange="this.form.submit()"><option value="">Semua Metode Bayar</option>{% for x in METODE_BAYAR %}<option {{ 'selected' if mt == x }}>{{ x }}</option>{% endfor %}</select>
+    <button class="btn btn-primary">Cari</button></form>
+  {% if rows %}<div class="overflow-x-auto"><table class="w-full text-left border-collapse">
+    <thead class="bg-light-surface-container-low border-b border-light-outline-variant"><tr><th class="th">No. Order</th><th class="th">Pasien &amp; Penjamin</th><th class="th">Metode Bayar</th><th class="th">Total</th><th class="th">Status</th><th class="th">Aksi</th></tr></thead>
+    <tbody class="divide-y divide-light-outline-variant">{% for b in rows %}<tr class="hover:bg-light-surface-container-low">
+      <td class="td"><a class="link-mono" href="{{ url_for('billing.detail', bid=b.id) }}">{{ b.no_order }}</a></td>
+      <td class="td font-body text-body-md">{{ b.pasien }} <span class="text-body-sm text-light-on-surface-variant">({{ 'IGD / ' ~ b.penjamin if b.asal == 'IGD' else b.penjamin }})</span></td>
+      <td class="td font-body text-body-sm">{% if b.status == 'sebagian' %}{{ b.metode }} (DP {{ (b.dibayar / 1000)|round|int }}rb){% elif b.dibayar %}{{ b.metode }}{% elif b.penjamin != 'Umum' %}Menunggu Verifikasi{% else %}—{% endif %}</td>
+      <td class="td font-mono text-mono-md tabular-nums">{{ b.total|rp }}{% if b.diskon %}<span class="block text-body-sm text-success">diskon {{ b.diskon|rp }}</span>{% endif %}</td>
+      <td class="td">{{ m.pay_chip(b.status) }}</td>
+      <td class="td">{% if b.status == 'lunas' %}<a class="btn btn-outline btn-sm" href="{{ url_for('billing.kuitansi', bid=b.id) }}" target="_blank">Cetak Kuitansi</a>
+        {% else %}<a class="btn btn-primary btn-sm" href="{{ url_for('billing.detail', bid=b.id) }}">{{ 'Lunasi' if b.status == 'sebagian' else 'Proses Bayar' }}</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ m.empty('receipt_long', 'Tidak ada tagihan pada filter ini.') }}{% endif %}
+</section>
+{% endblock %}
