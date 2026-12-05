@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Layar Antrian — SIMRS Lab</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}"></head>
+<body class="bg-light-primary text-light-on-primary font-body min-h-screen antialiased">
+<div class="min-h-screen flex flex-col p-8 gap-6">
+  <header class="flex items-center justify-between"><div class="flex items-center gap-3"><span class="material-symbols-outlined text-[36px]">monitor_heart</span>
+    <div><p class="font-headline text-headline-md leading-tight">{{ HOSPITAL }}</p><p class="font-body text-body-md text-light-on-primary/80">Antrian Instalasi Laboratorium</p></div></div>
+    <p id="clock" class="font-mono text-[32px] tabular-nums">--:--</p></header>
+  <main class="flex-1 grid lg:grid-cols-3 gap-6">
+    <section class="lg:col-span-2 rounded-lg bg-white text-light-on-surface p-10 flex flex-col items-center justify-center text-center">
+      <p class="font-label text-label-lg text-light-on-surface-variant tracking-widest">SEDANG DIPANGGIL</p>
+      <p id="cur-kode" class="font-mono font-semibold text-light-primary text-[140px] leading-none my-4 tabular-nums">—</p>
+      <p id="cur-nama" class="font-headline text-display-lg">Menunggu panggilan</p>
+      <p class="font-body text-body-lg text-light-on-surface-variant mt-2">Silakan menuju loket pengambilan sampel</p>
+    </section>
+    <section class="rounded-lg bg-black/20 p-6 flex flex-col gap-4">
+      <h2 class="font-title text-title-lg">Antrian Berikutnya</h2>
+      {% for k, lab in [('stat','STAT (IGD)'),('cito','Cito'),('rutin','Rutin')] %}
+      <div class="rounded-md bg-white/10 p-4"><p class="font-label text-label-md text-light-on-primary/80">{{ lab }}</p>
+        <p class="font-mono text-[44px] font-semibold tabular-nums leading-tight" id="nx-{{ k }}">—</p><p class="font-body text-body-sm text-light-on-primary/80" id="nxn-{{ k }}"></p></div>{% endfor %}
+      <p class="mt-auto font-body text-body-md text-light-on-primary/80"><span id="waiting">0</span> pasien menunggu</p>
+    </section>
+  </main>
+</div>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  function tick(){var d=new Date();$("clock").textContent=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
+  tick(); setInterval(tick,15000);
+  var last=null;
+  function load(){
+    fetch("{{ url_for('public.queue_api') }}").then(function(r){return r.json()}).then(function(d){
+      $("cur-kode").textContent=d.current?d.current.kode:"—";
+      $("cur-nama").textContent=d.current?d.current.nama:"Menunggu panggilan";
+      ["stat","cito","rutin"].forEach(function(k){var n=d.next[k];$("nx-"+k).textContent=n?n.kode:"—";$("nxn-"+k).textContent=n?n.nama:"";});
+      $("waiting").textContent=d.waiting;
+      var key=d.current?d.current.kode+d.current.nama:null;
+      if(key&&key!==last&&last!==null&&"speechSynthesis" in window){var u=new SpeechSynthesisUtterance("Antrian "+d.current.kode.replace("-"," ")+", "+d.current.nama+", silakan menuju laboratorium");u.lang="id-ID";speechSynthesis.speak(u);}
+      last=key;
+    }).catch(function(){});
+  }
+  load(); setInterval(load,4000);
+})();
+</script></body></html>

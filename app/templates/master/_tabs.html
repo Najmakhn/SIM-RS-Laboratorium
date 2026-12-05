@@ -1,0 +1,8 @@
+{% set cnt = master_counts() %}
+<nav class="flex flex-wrap gap-2 no-print" aria-label="Master data">
+  {% for key, label, href, n in [('tests','Jenis Pemeriksaan', url_for('master.tests'), cnt.tests), ('patients','Data Pasien', url_for('patients.index'), cnt.patients),
+     ('reports','Laporan & Mutu', url_for('reports.index'), none), ('doctors','Dokter Pengirim', url_for('master.doctors'), cnt.doctors),
+     ('users','Pengguna & Akses', url_for('master.users') if g.user.role == 'admin' else none, cnt.users)] %}
+    {% if href %}<a href="{{ href }}" class="{{ 'tab-on' if mtab == key else 'tab' }}">{{ label }}{% if n is not none %} ({{ n }}){% endif %}</a>{% endif %}
+  {% endfor %}
+</nav>

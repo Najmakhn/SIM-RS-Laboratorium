@@ -1,13 +1,17 @@
-{% extends "base.html" %}{% block title %}Label {{ o.barcode }}{% endblock %}
+{% extends "base.html" %}{% block title %}Label {{ o.no_order }}{% endblock %}
+{% import "_macros.html" as m with context %}
 {% block content %}
-<div class="noprint pagehead"><div><h1>Label barcode sampel</h1><p>Langkah 4: label sampel dengan barcode.</p></div>
-  <div class="d-flex gap-2"><button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer me-1"></i>Cetak</button>
-  <a class="btn btn-outline-secondary" href="{{ url_for('orders.detail', oid=o.id) }}">Kembali</a></div></div>
-<div class="label-box">
-  <div class="fw-bold">{{ o.pasien }}</div>
-  <div class="sub mono">{{ o.no_rm }} · {{ 'L' if o.jenis_kelamin == 'L' else 'P' }} · {{ o.kode_antrian }}</div>
-  <svg class="barcode my-2" data-code="{{ o.barcode }}"></svg>
-  <div class="sub">{{ o.jenis_sampel }} · {{ o.waktu_sampel|tgl }} {{ o.waktu_sampel|jam }}</div>
-  <div class="small mt-1">{{ o.tests }}</div>
-</div>
+<div class="no-print flex flex-wrap items-center justify-between gap-3">
+  <div><h1 class="font-headline text-headline-lg text-light-on-surface">Label Barcode Sampel</h1><p class="font-body text-body-md text-light-on-surface-variant">{{ o.no_order }} • {{ pt.nama }}</p></div>
+  <div class="flex gap-2"><button onclick="window.print()" class="btn btn-primary">{{ m.ico('print') }}Cetak</button>
+    <a href="{{ url_for('samples.form', oid=o.id) }}" class="btn btn-outline">Kembali</a></div></div>
+<div class="flex flex-wrap gap-4 print-area">{% for s in specs %}
+  <div class="w-[340px] border-2 border-dashed border-light-outline rounded-md p-4 bg-white text-center flex flex-col items-center gap-2 break-inside-avoid">
+    <p class="font-label text-label-md">{{ HOSPITAL|upper }} — LAB {{ PRIORITAS[o.prioritas].label|upper }}</p>
+    <p class="font-title text-title-md">{{ pt.nama }} <span class="font-body text-body-sm">({{ pt.tgl_lahir|umur }} th / {{ pt.jenis_kelamin }})</span></p>
+    <p class="font-mono text-mono-sm">RM: {{ pt.no_rm }} • Tgl: {{ s.waktu[:10]|dmy }} {{ s.waktu|jam }}</p>
+    <svg class="barcode w-full" data-code="{{ s.kode }}"></svg>
+    <div class="flex items-center gap-3"><span data-qr="{{ s.kode }}" class="w-14 h-14 block"></span>
+      <div class="text-left"><p class="font-mono text-mono-md">{{ s.kode }}</p><p class="font-body text-body-sm">{{ s.tabung }}</p></div></div>
+  </div>{% endfor %}</div>
 {% endblock %}

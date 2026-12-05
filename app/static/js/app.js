@@ -1,94 +1,90 @@
-/* SIMRS Lab - interaksi ringan (tanpa framework) */
+/* SIMRS Lab — interaksi umum (tanpa framework) */
+function toggleSemicircleNav(open) {
+  var closed = document.getElementById("nav-dock-closed"), popup = document.getElementById("nav-popup-open"), btn = document.getElementById("btn-open-nav");
+  if (!closed || !popup) return;
+  closed.classList.toggle("hidden", open);
+  popup.classList.toggle("hidden", !open);
+  if (btn) btn.setAttribute("aria-expanded", String(open));
+}
+document.addEventListener("keydown", function (e) { if (e.key === "Escape") toggleSemicircleNav(false); });
+
 (function () {
   "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
-  // ---- Flag otomatis saat mengetik hasil ---------------------------------
-  function num(v) { return parseFloat(String(v).replace(",", ".")); }
-  function flagOf(el) {
-    var v = num(el.value);
-    if (el.value.trim() === "" || isNaN(v)) return null;
-    var d = el.dataset, lo = d.min === "" ? null : +d.min, hi = d.max === "" ? null : +d.max;
-    var kl = d.kmin === "" ? null : +d.kmin, kh = d.kmax === "" ? null : +d.kmax;
-    if (kl !== null && v < kl) return "LL";
-    if (kh !== null && v > kh) return "HH";
-    if (lo !== null && v < lo) return "L";
-    if (hi !== null && v > hi) return "H";
-    return "N";
+  // konfirmasi sebelum submit
+  $$("form[data-confirm]").forEach(function (f) {
+    f.addEventListener("submit", function (e) { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
+  });
+
+  // barcode Code128 & QR
+  if (window.JsBarcode) $$("svg.barcode").forEach(function (s) {
+    JsBarcode(s, s.dataset.code, { format: "CODE128", height: 44, width: 1.6, displayValue: false, margin: 0 });
+  });
+  if (window.qrcode) $$("[data-qr]").forEach(function (el) {
+    var q = qrcode(0, "M"); q.addData(el.dataset.qr); q.make();
+    el.innerHTML = q.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+    var svg = el.querySelector("svg"); if (svg) { svg.setAttribute("width", "100%"); svg.setAttribute("height", "100%"); }
+  });
+
+  // pemanggilan antrian bersuara (Web Speech API)
+  var sp = $("[data-speak]");
+  if (sp && "speechSynthesis" in window) {
+    var u = new SpeechSynthesisUtterance(sp.dataset.speak); u.lang = "id-ID"; u.rate = 0.9;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
   }
-  var FL = { N: ["–", "fl-n"], H: ["H", "fl-h"], L: ["L", "fl-l"], HH: ["HH", "fl-c"], LL: ["LL", "fl-c"], A: ["A", "fl-h"] };
-  function paint(el, flag) {
-    var cell = document.getElementById("flag_" + el.dataset.pid);
-    if (!cell) return;
-    el.classList.remove("abn", "low");
-    if (!flag) { cell.innerHTML = ""; return; }
-    cell.innerHTML = '<span class="fl ' + FL[flag][1] + '">' + FL[flag][0] + "</span>";
-    if (flag === "H" || flag === "HH" || flag === "LL" || flag === "A") el.classList.add("abn");
-    if (flag === "L") el.classList.add("low");
-  }
-  document.querySelectorAll("input.val[data-pid]").forEach(function (el) {
-    el.addEventListener("input", function () {
-      paint(el, flagOf(el));
-      var m = document.getElementById("dev_" + el.dataset.pid); if (m) m.remove();
-      var h = document.getElementById("alat_" + el.dataset.pid); if (h) h.value = "";
-    });
-    paint(el, flagOf(el));
-  });
-  document.querySelectorAll("select.val[data-pid]").forEach(function (el) {
-    function upd() {
-      var cell = document.getElementById("flag_" + el.dataset.pid);
-      if (!el.value) { cell.innerHTML = ""; el.classList.remove("abn"); return; }
-      var bad = el.value !== el.dataset.normal;
-      cell.innerHTML = bad ? '<span class="fl fl-h">A</span>' : '<span class="fl fl-n">–</span>';
-      el.classList.toggle("abn", bad);
-    }
-    el.addEventListener("change", upd); upd();
-  });
-
-  // ---- Ambil hasil dari alat (simulasi LIS) --------------------------------
-  var btn = document.getElementById("btn-alat");
-  if (btn) btn.addEventListener("click", function () {
-    btn.disabled = true;
-    fetch(btn.dataset.url).then(function (r) { return r.json(); }).then(function (data) {
-      Object.keys(data).forEach(function (pid) {
-        var el = document.getElementById("val_" + pid); if (!el) return;
-        el.value = el.tagName === "INPUT" ? String(data[pid]).replace(".", ",") : data[pid];
-        el.dispatchEvent(new Event(el.tagName === "INPUT" ? "input" : "change"));
-        var h = document.getElementById("alat_" + pid); if (h) h.value = "1";
-        var c = document.getElementById("flag_" + pid);
-        if (c && !document.getElementById("dev_" + pid)) c.insertAdjacentHTML("beforeend", '<span class="dev" id="dev_' + pid + '">alat</span>');
-      });
-    }).finally(function () { btn.disabled = false; });
-  });
-
-  // ---- Form order baru: total tarif + autocomplete pasien --------------------
-  var totalEl = document.getElementById("total-tarif");
-  if (totalEl) {
-    var calc = function () {
-      var t = 0, n = 0;
-      document.querySelectorAll('input[name="test_id"]:checked').forEach(function (c) { t += +c.dataset.tarif; n++; });
-      totalEl.textContent = "Rp " + t.toLocaleString("id-ID");
-      document.getElementById("jumlah-tes").textContent = n;
+  // waktu tunggu berjalan
+  var wt = $("#wait-timer");
+  if (wt) {
+    var since = new Date(wt.dataset.since.replace(" ", "T") + ":00");
+    var tick = function () {
+      var s = Math.max(0, Math.floor((Date.now() - since.getTime()) / 1000));
+      wt.textContent = ("0" + Math.floor(s / 60)).slice(-2) + " menit " + ("0" + (s % 60)).slice(-2) + " detik";
     };
-    document.querySelectorAll('input[name="test_id"]').forEach(function (c) { c.addEventListener("change", calc); });
-    calc();
+    tick(); setInterval(tick, 1000);
   }
-  var inp = document.getElementById("pasien-q");
-  if (inp) {
-    var box = document.getElementById("pasien-ac"), hid = document.getElementById("patient_id"), tm;
-    var info = document.getElementById("pasien-info");
+
+  // ---- Form order baru -----------------------------------------------------
+  var form = $("#order-form");
+  if (form) {
+    var inp = $("#pasien-q"), box = $("#pasien-ac"), hid = $("#patient_id"), rm = $("#no-rm"), pj = $("#pasien-pj"), tm;
+    var boxes = $$('input[name="test_id"]', form);
+    var rp = function (n) { return "Rp " + Math.round(n).toLocaleString("id-ID"); };
+    function recalc() {
+      var key = (pj.dataset.pj || "Umum").toLowerCase(), total = 0, n = 0, tubes = {};
+      boxes.forEach(function (c) {
+        var price = +c.dataset[key];
+        c.closest("label").querySelector("[data-harga]").textContent = rp(price);
+        if (c.checked) { total += price; n++; tubes[c.dataset.tabung] = 1; }
+      });
+      $("#sum-pj").textContent = pj.dataset.pj || "—";
+      $("#sum-n").textContent = n + " Pemeriksaan";
+      $("#sum-tabung").textContent = Object.keys(tubes).length ? Object.keys(tubes).map(function (k) { return "1x " + k; }).join(", ") : "—";
+      $("#sum-total").textContent = rp(total);
+    }
+    boxes.forEach(function (c) { c.addEventListener("change", recalc); });
+    $$("[data-paket]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var ids = JSON.parse(b.dataset.paket).map(String);
+        boxes.forEach(function (c) { if (ids.indexOf(c.value) > -1) c.checked = true; });
+        recalc();
+      });
+    });
     inp.addEventListener("input", function () {
-      clearTimeout(tm); hid.value = "";
-      if (inp.value.trim().length < 1) { box.hidden = true; return; }
+      clearTimeout(tm); hid.value = ""; rm.value = "";
+      if (!inp.value.trim()) { box.hidden = true; return; }
       tm = setTimeout(function () {
         fetch("/api/patients?q=" + encodeURIComponent(inp.value)).then(function (r) { return r.json(); }).then(function (rows) {
           box.innerHTML = "";
-          if (!rows.length) { box.innerHTML = '<div class="p-3 sub">Tidak ada pasien. <a href="/patients/baru">Daftarkan pasien baru</a></div>'; }
+          if (!rows.length) box.innerHTML = '<div class="p-3 font-body text-body-sm text-light-on-surface-variant">Pasien tidak ditemukan. <a class="text-light-primary underline" href="/patients/baru">Daftarkan pasien baru</a></div>';
           rows.forEach(function (p) {
             var b = document.createElement("button"); b.type = "button";
-            b.innerHTML = "<b></b> <span class='sub'></span>";
-            b.querySelector("b").textContent = p.nama;
-            b.querySelector("span").textContent = p.no_rm + " · " + (p.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan") + ", " + p.umur + " th";
-            b.onclick = function () { hid.value = p.id; inp.value = p.nama + " (" + p.no_rm + ")"; box.hidden = true; if (info) info.textContent = ""; };
+            b.className = "block w-full text-left px-4 py-2.5 hover:bg-light-secondary-container font-body text-body-md";
+            b.innerHTML = "<b></b> <span class='text-light-on-surface-variant text-body-sm'></span>";
+            b.firstChild.textContent = p.nama;
+            b.lastChild.textContent = p.no_rm + " • " + p.penjamin + " • " + (p.jenis_kelamin === "L" ? "L" : "P") + ", " + p.umur + " th";
+            b.onclick = function () { hid.value = p.id; inp.value = p.nama; rm.value = p.no_rm; pj.dataset.pj = p.penjamin; pj.textContent = p.penjamin; box.hidden = true; recalc(); };
             box.appendChild(b);
           });
           box.hidden = false;
@@ -96,15 +92,6 @@
       }, 180);
     });
     document.addEventListener("click", function (e) { if (!box.contains(e.target) && e.target !== inp) box.hidden = true; });
+    recalc();
   }
-
-  // ---- Barcode ---------------------------------------------------------------
-  if (window.JsBarcode) document.querySelectorAll("svg.barcode").forEach(function (s) {
-    JsBarcode(s, s.dataset.code, { format: "CODE128", height: 48, displayValue: true, fontSize: 13, margin: 0 });
-  });
-
-  // ---- Konfirmasi ------------------------------------------------------------
-  document.querySelectorAll("[data-confirm]").forEach(function (f) {
-    f.addEventListener("submit", function (e) { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
-  });
 })();

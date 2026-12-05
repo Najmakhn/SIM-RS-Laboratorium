@@ -1,313 +1,170 @@
-"""Order laboratorium - inti alur 6 langkah."""
-import random
+"""Order & Antrian: daftar, order baru, panggil/lewati/batal."""
 from datetime import date
 
-from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for)
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from ..db import get_db, query
-from ..services import (ASAL, evaluate, log_status, next_order_numbers, now_str, ref_text)
+from ..services import (ASAL, ICD10, PRIORITAS, UNIT_SARAN, audit, log_status, next_order_numbers, now_str, tarif_for)
 from .auth import roles_required
 
 bp = Blueprint("orders", __name__, url_prefix="/orders")
-PER_PAGE = 12
+PER_PAGE = 8
 
-BASE_SELECT = """
-    SELECT o.*, p.nama pasien, p.no_rm, p.jenis_kelamin, d.nama dokter,
-           (SELECT GROUP_CONCAT(t.nama, ', ') FROM order_test ot JOIN lab_test t ON t.id=ot.test_id
-             WHERE ot.order_id=o.id) tests,
-           b.total, b.status bayar
+BASE = """
+    SELECT o.*, p.nama pasien, p.no_rm, p.penjamin, p.jenis_kelamin, d.nama dokter,
+           (SELECT GROUP_CONCAT(t.nama, ', ') FROM order_test ot JOIN lab_test t ON t.id=ot.test_id WHERE ot.order_id=o.id) tests
     FROM lab_order o JOIN patient p ON p.id=o.patient_id JOIN doctor d ON d.id=o.doctor_id
-    LEFT JOIN billing b ON b.order_id=o.id
 """
 
 
 def get_order(oid):
-    o = query(BASE_SELECT + " WHERE o.id=?", (oid,), one=True)
+    o = query(BASE + " WHERE o.id=?", (oid,), one=True)
     if o is None:
         abort(404, "Order tidak ditemukan.")
     return o
 
 
-# --------------------------------------------------------------------------
-# Daftar + pencarian + filter
-# --------------------------------------------------------------------------
+def queue_snapshot():
+    """Panggilan aktif + antrean berikut per prioritas (untuk kartu & layar TV)."""
+    like = date.today().isoformat() + "%"
+    current = query(BASE + """ WHERE o.tgl_order LIKE ? AND o.status='dipanggil'
+                              ORDER BY o.waktu_panggil DESC LIMIT 1""", (like,), one=True)
+    nxt = {}
+    for k in ("stat", "cito", "rutin"):
+        nxt[k] = query(BASE + """ WHERE o.tgl_order LIKE ? AND o.status='menunggu' AND o.prioritas=?
+                                 ORDER BY o.jumlah_panggil, o.tgl_order LIMIT 1""", (like, k), one=True)
+    waiting = query("SELECT COUNT(*) c FROM lab_order WHERE tgl_order LIKE ? AND status='menunggu'", (like,), one=True)["c"]
+    return current, nxt, waiting
+
+
+def tabs(active):
+    return [("daftar", "Daftar Order & Antrian", url_for("orders.index")),
+            ("baru", "+ Tambah Order Baru", url_for("orders.baru"))], active
+
+
 @bp.route("/")
 def index():
     q = request.args.get("q", "").strip()
-    status = request.args.get("status", "")
-    tanggal = request.args.get("tanggal", "")
-    prioritas = request.args.get("prioritas", "")
-    hal = max(int(request.args.get("hal", 1) or 1), 1)
-
+    f = {k: request.args.get(k, "") for k in ("status", "prioritas", "asal")}
+    hal = max(request.args.get("hal", 1, type=int), 1)
     where, args = ["1=1"], []
     if q:
-        where.append("""(p.nama LIKE ? OR p.no_rm LIKE ? OR o.no_order LIKE ? OR o.kode_antrian LIKE ?
-                         OR o.barcode LIKE ? OR d.nama LIKE ? OR EXISTS (SELECT 1 FROM order_test ot
-                         JOIN lab_test t ON t.id=ot.test_id WHERE ot.order_id=o.id AND t.nama LIKE ?))""")
-        args += [f"%{q}%"] * 7
-    if status:
-        where.append("o.status=?"); args.append(status)
-    if tanggal == "hari_ini":
-        where.append("o.tgl_order LIKE ?"); args.append(date.today().isoformat() + "%")
-    elif tanggal:
-        where.append("o.tgl_order LIKE ?"); args.append(tanggal + "%")
-    if prioritas:
-        where.append("o.prioritas=?"); args.append(prioritas)
+        where.append("(p.nama LIKE ? OR p.no_rm LIKE ? OR o.no_order LIKE ? OR o.kode_antrian LIKE ? OR d.nama LIKE ?)")
+        args += [f"%{q}%"] * 5
+    for col, key in (("o.status", "status"), ("o.prioritas", "prioritas"), ("o.asal", "asal")):
+        if f[key]:
+            where.append(f"{col}=?"); args.append(f[key])
     w = " AND ".join(where)
-
     total = query(f"""SELECT COUNT(*) c FROM lab_order o JOIN patient p ON p.id=o.patient_id
                       JOIN doctor d ON d.id=o.doctor_id WHERE {w}""", args, one=True)["c"]
-    rows = query(f"""{BASE_SELECT} WHERE {w} ORDER BY o.tgl_order DESC, o.id DESC LIMIT ? OFFSET ?""",
-                 (*args, PER_PAGE, (hal - 1) * PER_PAGE))
-    counts = {r["status"]: r["c"] for r in query(
-        "SELECT status, COUNT(*) c FROM lab_order WHERE tgl_order LIKE ? GROUP BY status",
-        (date.today().isoformat() + "%",))}
-    return render_template("orders/list.html", rows=rows, q=q, status=status, tanggal=tanggal,
-                           prioritas=prioritas, hal=hal, total=total, per_page=PER_PAGE, counts=counts)
+    rows = query(f"{BASE} WHERE {w} ORDER BY o.tgl_order DESC, o.id DESC LIMIT ? OFFSET ?", (*args, PER_PAGE, (hal - 1) * PER_PAGE))
+    current, nxt, waiting = queue_snapshot()
+    return render_template("orders/list.html", rows=rows, q=q, f=f, hal=hal, total=total, per_page=PER_PAGE,
+                           current=current, nxt=nxt, waiting=waiting)
 
 
-# --------------------------------------------------------------------------
-# Langkah 1: order masuk dari dokter
-# --------------------------------------------------------------------------
 @bp.route("/baru", methods=["GET", "POST"])
-@roles_required("admin", "dokter", "analis")
+@roles_required("admin", "dokter", "analis", "kasir")
 def baru():
     db = get_db()
-    tests = query("SELECT * FROM lab_test WHERE aktif=1 ORDER BY kategori, nama")
+    tests = query("SELECT * FROM lab_test WHERE aktif=1 ORDER BY kategori, kode")
     doctors = query("SELECT * FROM doctor WHERE aktif=1 ORDER BY nama")
+    pkgs = []
+    for p in query("SELECT * FROM lab_package ORDER BY id"):
+        ids = [r["test_id"] for r in query("SELECT test_id FROM package_test WHERE package_id=?", (p["id"],))]
+        pkgs.append({**dict(p), "ids": ids})
+    ctx = dict(tests=tests, doctors=doctors, pkgs=pkgs, icd=ICD10, units=UNIT_SARAN, form={}, picked=set(), selected=None)
     pre = request.args.get("patient_id", type=int)
-    selected = query("SELECT * FROM patient WHERE id=?", (pre,), one=True) if pre else None
+    if pre:
+        ctx["selected"] = query("SELECT * FROM patient WHERE id=?", (pre,), one=True)
 
     if request.method == "POST":
-        pid = request.form.get("patient_id", type=int)
-        did = request.form.get("doctor_id", type=int)
-        test_ids = [int(x) for x in request.form.getlist("test_id") if x.isdigit()]
-        errors = []
-        if not pid or not query("SELECT 1 FROM patient WHERE id=?", (pid,), one=True):
-            errors.append("Pilih pasien terlebih dahulu.")
-        if not did:
-            errors.append("Pilih dokter pengirim.")
-        if not test_ids:
-            errors.append("Pilih minimal satu jenis pemeriksaan.")
-        asal = request.form.get("asal") if request.form.get("asal") in ASAL else ASAL[0]
-        prioritas = "cito" if request.form.get("prioritas") == "cito" else "rutin"
-        if errors:
-            for e in errors:
-                flash(e, "danger")
-            selected = query("SELECT * FROM patient WHERE id=?", (pid,), one=True) if pid else None
-            return render_template("orders/new.html", tests=tests, doctors=doctors, selected=selected,
-                                   form=request.form, picked=set(test_ids))
-
-        no_order, kode, _ = next_order_numbers(db)
-        cur = db.execute(
-            """INSERT INTO lab_order(no_order,kode_antrian,patient_id,doctor_id,asal,prioritas,catatan_klinis,
-               status,tgl_order) VALUES (?,?,?,?,?,?,?,'menunggu',?)""",
-            (no_order, kode, pid, did, asal, prioritas, request.form.get("catatan", "").strip() or None, now_str()))
-        oid, total = cur.lastrowid, 0
-        for t in test_ids:
-            tarif = db.execute("SELECT tarif FROM lab_test WHERE id=?", (t,)).fetchone()["tarif"]
-            db.execute("INSERT INTO order_test(order_id,test_id,tarif) VALUES (?,?,?)", (oid, t, tarif))
-            total += tarif
-        db.execute("INSERT INTO billing(order_id,total) VALUES (?,?)", (oid, total))  # input billing otomatis
+        f = request.form
+        pid, did = f.get("patient_id", type=int), f.get("doctor_id", type=int)
+        picked = {int(x) for x in f.getlist("test_id") if x.isdigit()}
+        pt = query("SELECT * FROM patient WHERE id=?", (pid,), one=True) if pid else None
+        err = []
+        if not pt: err.append("Pilih pasien dari hasil pencarian (nama, NIK, atau No. RM).")
+        if not did: err.append("Pilih dokter pengirim.")
+        if not picked: err.append("Pilih minimal satu pemeriksaan atau paket.")
+        pr = f.get("prioritas") if f.get("prioritas") in PRIORITAS else "rutin"
+        asal = f.get("asal") if f.get("asal") in ASAL else ASAL[0]
+        if err:
+            for e in err: flash(e, "danger")
+            ctx.update(form=f, picked=picked, selected=pt)
+            return render_template("orders/new.html", **ctx)
+        no_order, kode = next_order_numbers(db, pr)
+        oid = db.execute(
+            """INSERT INTO lab_order(no_order,kode_antrian,patient_id,doctor_id,asal,unit_asal,prioritas,persiapan,diagnosa,
+               catatan_klinis,status,tgl_order) VALUES (?,?,?,?,?,?,?,?,?,?,'menunggu',?)""",
+            (no_order, kode, pid, did, asal, f.get("unit_asal", "").strip() or None, pr,
+             f.get("persiapan") or "Non-Puasa", f.get("diagnosa", "").strip() or None,
+             f.get("catatan", "").strip() or None, now_str())).lastrowid
+        subtotal = 0
+        for t in query(f"SELECT * FROM lab_test WHERE id IN ({','.join('?' * len(picked))})", tuple(picked)):
+            tarif = tarif_for(t, pt["penjamin"])
+            subtotal += tarif
+            db.execute("INSERT INTO order_test(order_id,test_id,tarif) VALUES (?,?,?)", (oid, t["id"], tarif))
+        db.execute("INSERT INTO billing(order_id,subtotal,total) VALUES (?,?,?)", (oid, subtotal, subtotal))
         log_status(db, oid, "menunggu", g.user["id"], "Order masuk dari dokter")
+        audit(db, g.user["id"], "order_baru", f"{no_order} {pt['nama']}")
         db.commit()
-        flash(f"Order {no_order} (antrian {kode}) berhasil dibuat.", "success")
-        return redirect(url_for("orders.detail", oid=oid))
-
-    return render_template("orders/new.html", tests=tests, doctors=doctors, selected=selected,
-                           form={}, picked=set())
+        flash(f"Order {no_order} tersimpan (antrian {kode}) dan diteruskan ke modul Billing.", "success")
+        return redirect(url_for("orders.index"))
+    return render_template("orders/new.html", **ctx)
 
 
-# --------------------------------------------------------------------------
-# Detail order (halaman kerja)
-# --------------------------------------------------------------------------
 @bp.route("/<int:oid>")
 def detail(oid):
     o = get_order(oid)
-    pt = query("SELECT * FROM patient WHERE id=?", (o["patient_id"],), one=True)
-    groups = []
-    for t in query("""SELECT t.*, ot.tarif tarif_order FROM order_test ot JOIN lab_test t ON t.id=ot.test_id
-                      WHERE ot.order_id=? ORDER BY t.kategori, t.nama""", (oid,)):
-        params = query("SELECT * FROM test_parameter WHERE test_id=? ORDER BY urutan", (t["id"],))
-        res = {r["parameter_id"]: r for r in query("SELECT * FROM order_result WHERE order_id=?", (oid,))}
-        groups.append({"test": t, "rows": [
-            {"p": p, "res": res.get(p["id"]), "rujukan": ref_text(p, pt["jenis_kelamin"])} for p in params]})
-    log = query("""SELECT s.*, u.nama petugas FROM status_log s LEFT JOIN user u ON u.id=s.user_id
-                   WHERE s.order_id=? ORDER BY s.id""", (oid,))
-    abnormal = sum(1 for g_ in groups for r in g_["rows"] if r["res"] and r["res"]["flag"] != "N")
-    petugas = {r["id"]: r["nama"] for r in query("SELECT id,nama FROM user")}
-    from datetime import datetime
-    return render_template("orders/detail.html", o=o, pt=pt, groups=groups, log=log, abnormal=abnormal,
-                           petugas=petugas, now_local=datetime.now().strftime("%Y-%m-%dT%H:%M"))
+    if o["status"] in ("menunggu", "dipanggil"):
+        return redirect(url_for("samples.form", oid=oid))
+    return redirect(url_for("results.form", oid=oid))
 
 
-def _require(o, *allowed):
-    if o["status"] not in allowed:
-        flash("Langkah ini tidak tersedia untuk status order saat ini.", "warning")
-        return False
-    return True
+def _back(oid):
+    return redirect(request.referrer or url_for("orders.index"))
 
 
-# Langkah 2: pasien dipanggil ke lab
 @bp.route("/<int:oid>/panggil", methods=["POST"])
 @roles_required("admin", "analis")
 def panggil(oid):
     o = get_order(oid)
-    if _require(o, "menunggu"):
+    if o["status"] not in ("menunggu", "dipanggil"):
+        flash("Order ini sudah tidak dalam antrian panggilan.", "warning")
+        return _back(oid)
+    db = get_db()
+    first = o["status"] == "menunggu"
+    db.execute("UPDATE lab_order SET status='dipanggil', waktu_panggil=?, jumlah_panggil=jumlah_panggil+1 WHERE id=?",
+               (now_str(), oid))
+    log_status(db, oid, "dipanggil", g.user["id"], "Pasien dipanggil ke lab" if first else "Panggilan diulang")
+    db.commit()
+    flash(f"Memanggil antrian {o['kode_antrian']} — {o['pasien']}.", "success")
+    return redirect(url_for("orders.index", speak=oid))
+
+
+@bp.route("/<int:oid>/lewati", methods=["POST"])
+@roles_required("admin", "analis")
+def lewati(oid):
+    o = get_order(oid)
+    if o["status"] == "dipanggil":
         db = get_db()
-        db.execute("UPDATE lab_order SET status='dipanggil' WHERE id=?", (oid,))
-        log_status(db, oid, "dipanggil", g.user["id"], "Pasien dipanggil ke lab")
+        db.execute("UPDATE lab_order SET status='menunggu' WHERE id=?", (oid,))
+        log_status(db, oid, "menunggu", g.user["id"], "Antrian dilewati (pasien belum hadir)")
         db.commit()
-        flash(f"Pasien {o['pasien']} dipanggil (antrian {o['kode_antrian']}).", "success")
-    return redirect(url_for("orders.detail", oid=oid))
-
-
-# Langkah 3 + 4: cek identitas, ambil sampel, barcode
-@bp.route("/<int:oid>/sampel", methods=["POST"])
-@roles_required("admin", "analis")
-def sampel(oid):
-    o = get_order(oid)
-    if not _require(o, "menunggu", "dipanggil"):
-        return redirect(url_for("orders.detail", oid=oid))
-    if not request.form.get("identitas_ok"):
-        flash("Konfirmasi pengecekan identitas pasien (nama + no. RM) terlebih dahulu.", "danger")
-        return redirect(url_for("orders.detail", oid=oid))
-    jenis = request.form.get("jenis_sampel", "").strip()
-    waktu = request.form.get("waktu_sampel", "").replace("T", " ")[:16] or now_str()
-    if not jenis:
-        flash("Jenis sampel wajib diisi.", "danger")
-        return redirect(url_for("orders.detail", oid=oid))
-    db = get_db()
-    _, _, barcode = next_order_numbers(db, date.fromisoformat(o["tgl_order"][:10]))
-    # barcode unik: bila bentrok, tambahkan id order
-    if db.execute("SELECT 1 FROM lab_order WHERE barcode=?", (barcode,)).fetchone():
-        barcode = f"{barcode}{oid}"
-    db.execute("""UPDATE lab_order SET status='sampel_diambil', waktu_sampel=?, jenis_sampel=?,
-                  petugas_sampel=?, barcode=? WHERE id=?""", (waktu, jenis, g.user["id"], barcode, oid))
-    log_status(db, oid, "sampel_diambil", g.user["id"], f"Sampel {jenis} diambil, barcode {barcode}")
-    db.commit()
-    flash(f"Sampel dicatat. Barcode {barcode} siap dicetak.", "success")
-    return redirect(url_for("orders.label", oid=oid) if request.form.get("cetak") else
-                    url_for("orders.detail", oid=oid))
-
-
-@bp.route("/<int:oid>/label")
-def label(oid):
-    o = get_order(oid)
-    if not o["barcode"]:
-        abort(404, "Barcode belum dibuat (sampel belum diambil).")
-    return render_template("orders/label.html", o=o)
-
-
-# Langkah 5: periksa & input hasil per nilai
-@bp.route("/<int:oid>/hasil", methods=["POST"])
-@roles_required("admin", "analis")
-def hasil(oid):
-    o = get_order(oid)
-    if not _require(o, "sampel_diambil", "diperiksa"):
-        return redirect(url_for("orders.detail", oid=oid))
-    db = get_db()
-    params = query("""SELECT tp.* FROM test_parameter tp JOIN order_test ot ON ot.test_id=tp.test_id
-                      WHERE ot.order_id=? ORDER BY tp.test_id, tp.urutan""", (oid,))
-    errors, rows = [], []
-    for p in params:
-        raw = request.form.get(f"nilai_{p['id']}", "").strip()
-        if raw == "":
-            continue
-        try:
-            flag, norm = evaluate(p, raw, o["jenis_kelamin"])
-            if p["tipe"] == "pilihan" and raw not in p["pilihan"].split("|"):
-                raise ValueError
-        except ValueError:
-            errors.append(f"Nilai '{p['nama']}' tidak valid.")
-            continue
-        sumber = "alat" if request.form.get(f"alat_{p['id']}") else "manual"
-        rows.append((oid, p["id"], norm, flag, ref_text(p, o["jenis_kelamin"]), sumber))
-    if errors:
-        for e in errors:
-            flash(e, "danger")
-        return redirect(url_for("orders.detail", oid=oid))
-    if not rows:
-        flash("Belum ada nilai yang diisi.", "warning")
-        return redirect(url_for("orders.detail", oid=oid))
-    db.execute("DELETE FROM order_result WHERE order_id=?", (oid,))
-    db.executemany("""INSERT INTO order_result(order_id,parameter_id,nilai,flag,rujukan_teks,sumber)
-                      VALUES (?,?,?,?,?,?)""", rows)
-    db.execute("""UPDATE lab_order SET status='diperiksa', waktu_hasil=?, petugas_hasil=?, catatan_hasil=?
-                  WHERE id=?""", (now_str(), g.user["id"], request.form.get("catatan_hasil", "").strip() or None, oid))
-    if o["status"] != "diperiksa":
-        log_status(db, oid, "diperiksa", g.user["id"], "Hasil diinput")
-    else:
-        log_status(db, oid, "diperiksa", g.user["id"], "Hasil diperbarui")
-    db.commit()
-    flash(f"{len(rows)} nilai hasil tersimpan. Flag dihitung otomatis dari nilai rujukan.", "success")
-    return redirect(url_for("orders.detail", oid=oid))
-
-
-# Simulasi pembacaan nilai dari alat (LIS)
-@bp.route("/<int:oid>/alat")
-@roles_required("admin", "analis")
-def alat(oid):
-    o = get_order(oid)
-    if o["status"] not in ("sampel_diambil", "diperiksa"):
-        abort(400, "Sampel belum diambil.")
-    rng = random.Random()
-    out = {}
-    from ..seed import _gen_value
-    for p in query("""SELECT tp.* FROM test_parameter tp JOIN order_test ot ON ot.test_id=tp.test_id
-                      WHERE ot.order_id=?""", (oid,)):
-        out[p["id"]] = _gen_value(p, o["jenis_kelamin"], rng, rng.random() < 0.2)
-    return jsonify(out)
-
-
-# Langkah 6: validasi & kirim ke dokter
-@bp.route("/<int:oid>/validasi", methods=["POST"])
-@roles_required("admin", "dokter", "analis")
-def validasi(oid):
-    o = get_order(oid)
-    if not _require(o, "diperiksa"):
-        return redirect(url_for("orders.detail", oid=oid))
-    db = get_db()
-    total = db.execute("""SELECT COUNT(*) c FROM test_parameter tp JOIN order_test ot ON ot.test_id=tp.test_id
-                          WHERE ot.order_id=?""", (oid,)).fetchone()["c"]
-    isi = db.execute("SELECT COUNT(*) c FROM order_result WHERE order_id=?", (oid,)).fetchone()["c"]
-    if isi < total:
-        flash(f"Hasil belum lengkap ({isi}/{total} parameter). Lengkapi sebelum validasi.", "danger")
-        return redirect(url_for("orders.detail", oid=oid))
-    db.execute("UPDATE lab_order SET status='selesai', waktu_validasi=?, validator_id=? WHERE id=?",
-               (now_str(), g.user["id"], oid))
-    log_status(db, oid, "selesai", g.user["id"], "Divalidasi, hasil terkirim ke dokter " + o["dokter"])
-    db.commit()
-    flash(f"Hasil divalidasi dan dikirim ke {o['dokter']}.", "success")
-    return redirect(url_for("orders.detail", oid=oid))
+        flash(f"Antrian {o['kode_antrian']} dilewati dan dipindah ke belakang antrean.", "info")
+    return _back(oid)
 
 
 @bp.route("/<int:oid>/batal", methods=["POST"])
 @roles_required("admin", "dokter")
 def batal(oid):
     o = get_order(oid)
-    if _require(o, "menunggu", "dipanggil"):
+    if o["status"] in ("menunggu", "dipanggil"):
         db = get_db()
         db.execute("UPDATE lab_order SET status='batal' WHERE id=?", (oid,))
-        log_status(db, oid, "batal", g.user["id"], request.form.get("alasan", "Order dibatalkan"))
+        log_status(db, oid, "batal", g.user["id"], "Order dibatalkan")
+        audit(db, g.user["id"], "order_batal", o["no_order"])
         db.commit()
         flash("Order dibatalkan.", "info")
-    return redirect(url_for("orders.detail", oid=oid))
-
-
-@bp.route("/<int:oid>/cetak")
-def cetak(oid):
-    o = get_order(oid)
-    if o["status"] != "selesai":
-        flash("Hasil hanya dapat dicetak setelah divalidasi.", "warning")
-        return redirect(url_for("orders.detail", oid=oid))
-    pt = query("SELECT * FROM patient WHERE id=?", (o["patient_id"],), one=True)
-    groups = []
-    res = {r["parameter_id"]: r for r in query("SELECT * FROM order_result WHERE order_id=?", (oid,))}
-    for t in query("""SELECT t.* FROM order_test ot JOIN lab_test t ON t.id=ot.test_id
-                      WHERE ot.order_id=? ORDER BY t.kategori, t.nama""", (oid,)):
-        ps = query("SELECT * FROM test_parameter WHERE test_id=? ORDER BY urutan", (t["id"],))
-        groups.append({"test": t, "rows": [{"p": p, "res": res.get(p["id"])} for p in ps]})
-    validator = query("SELECT nama FROM user WHERE id=?", (o["validator_id"],), one=True)
-    analis = query("SELECT nama FROM user WHERE id=?", (o["petugas_hasil"],), one=True)
-    return render_template("orders/cetak.html", o=o, pt=pt, groups=groups, validator=validator, analis=analis)
+    return _back(oid)

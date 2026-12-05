@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block title %}Pengambilan Sampel{% endblock %}
+{% import "_macros.html" as m with context %}
+{% block content %}
+{% call m.page_head('Pengambilan Sampel & Barcode', 'Pilih order yang menunggu untuk verifikasi identitas, pencatatan tabung, dan cetak label barcode') %}{% endcall %}
+<section class="card overflow-hidden">
+  <form method="get" class="p-4 border-b border-light-outline-variant bg-light-surface-container-low flex gap-2">
+    <input type="search" name="q" value="{{ q }}" placeholder="Cari nama pasien, no. order, atau antrian..." class="input max-w-md"><button class="btn btn-primary">Cari</button></form>
+  {% if rows %}<div class="overflow-x-auto"><table class="w-full text-left border-collapse">
+    <thead class="bg-light-surface-container-low border-b border-light-outline-variant"><tr><th class="th">Antrian</th><th class="th">No. Order</th><th class="th">Pasien</th><th class="th">Pemeriksaan</th><th class="th">Persiapan</th><th class="th">Status</th><th class="th">Aksi</th></tr></thead>
+    <tbody class="divide-y divide-light-outline-variant">{% for o in rows %}<tr class="hover:bg-light-surface-container-low">
+      <td class="td font-mono text-mono-md tabular-nums">{{ o.kode_antrian }}{{ m.prio_tag(o) }}</td>
+      <td class="td"><a class="link-mono" href="{{ url_for('samples.form', oid=o.id) }}">{{ o.no_order }}</a></td>
+      <td class="td"><p class="font-body text-body-md">{{ o.pasien }}</p><p class="font-body text-body-sm text-light-on-surface-variant">{{ o.no_rm }}</p></td>
+      <td class="td font-body text-body-sm text-light-on-surface-variant">{{ o.tests }}</td>
+      <td class="td font-body text-body-sm">{{ o.persiapan }}</td><td class="td">{{ m.chip(o.status) }}</td>
+      <td class="td"><a class="btn btn-primary btn-sm" href="{{ url_for('samples.form', oid=o.id) }}">Proses Sampel</a></td></tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ m.empty('check_circle', 'Tidak ada order yang menunggu pengambilan sampel.') }}{% endif %}
+</section>
+{% endblock %}

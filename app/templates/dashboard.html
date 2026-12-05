@@ -1,78 +1,73 @@
 {% extends "base.html" %}{% block title %}Dashboard{% endblock %}
-{% block content %}
 {% import "_macros.html" as m with context %}
-<div class="pagehead">
-  <div><h1>Dashboard Laboratorium</h1><p>Ringkasan pelayanan hari ini dan 7 hari terakhir.</p></div>
-  <a class="btn btn-primary" href="{{ url_for('orders.baru') }}"><i class="bi bi-plus-lg me-1"></i>Order baru</a>
-</div>
-
-<div class="row g-3 mb-3">
-  {% for ic, n, l, cls in [
-    ('clipboard2-pulse', stat.total, 'Order hari ini', ''),
-    ('hourglass-split', stat.menunggu, 'Menunggu dipanggil', 'warn'),
-    ('eyedropper', stat.proses, 'Sedang diproses', ''),
-    ('patch-check', stat.selesai, 'Selesai divalidasi', 'ok'),
-    ('exclamation-triangle', stat.abnormal, 'Order dengan hasil abnormal', 'bad'),
-    ('stopwatch', stat.tat ~ ' mnt', 'Rata-rata waktu selesai (14 hari)', '')] %}
-  <div class="col-6 col-xl-2"><div class="card stat {{ cls }}"><div class="ic"><i class="bi bi-{{ ic }}"></i></div>
-    <div><div class="n mono">{{ n }}</div><div class="l">{{ l }}</div></div></div></div>
-  {% endfor %}
-</div>
-
-<div class="row g-3 mb-3">
-  <div class="col-lg-8"><div class="card h-100">
-    <div class="card-h"><h2>Order 7 hari terakhir</h2><span class="sub">Pendapatan hari ini <b class="text-body">{{ stat.pendapatan|rp }}</b></span></div>
-    <div class="card-b"><canvas id="c-trend" height="110" aria-label="Grafik order per hari"></canvas></div></div></div>
-  <div class="col-lg-4"><div class="card h-100">
-    <div class="card-h"><h2>Status order hari ini</h2></div>
-    <div class="card-b d-flex justify-content-center"><div style="max-width:230px;width:100%"><canvas id="c-status" aria-label="Distribusi status"></canvas></div></div></div></div>
-</div>
-
-<div class="row g-3">
-  <div class="col-xl-7"><div class="card h-100">
-    <div class="card-h"><h2>Antrian aktif hari ini</h2><a href="{{ url_for('orders.index', tanggal='hari_ini') }}" class="btn btn-sm btn-outline-primary">Lihat semua</a></div>
-    {% if antrian %}
-    <div class="table-responsive"><table class="tbl">
-      <thead><tr><th>Antrian</th><th>Pasien</th><th>Pemeriksaan</th><th>Status</th></tr></thead><tbody>
-      {% for o in antrian %}<tr>
-        <td><span class="qcode">{{ o.kode_antrian }}</span>{% if o.prioritas == 'cito' %}<span class="cito">CITO</span>{% endif %}</td>
-        <td><a class="rowlink" href="{{ url_for('orders.detail', oid=o.id) }}">{{ o.pasien }}</a><div class="sub">{{ o.no_rm }}</div></td>
-        <td class="sub">{{ o.tests }}</td><td>{{ m.badge(o.status) }}</td></tr>{% endfor %}
-      </tbody></table></div>
-    {% else %}{{ m.empty('check2-circle', 'Tidak ada antrian aktif.') }}{% endif %}
-  </div></div>
-  <div class="col-xl-5">
-    <div class="card mb-3"><div class="card-h"><h2>Pemeriksaan terbanyak (30 hari)</h2></div>
-      <div class="card-b"><canvas id="c-top" height="150" aria-label="Pemeriksaan terbanyak"></canvas></div></div>
-    <div class="card"><div class="card-h"><h2>Nilai kritis terbaru</h2><span class="fl fl-c">{{ stat.kritis }} hari ini</span></div>
-      {% if kritis %}<ul class="list-group list-group-flush">{% for k in kritis %}
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          <span><a class="rowlink text-decoration-none fw-semibold" href="{{ url_for('orders.detail', oid=k.id) }}">{{ k.pasien }}</a>
-            <span class="sub d-block">{{ k.param }} · {{ k.kode_antrian }}</span></span>
-          <span class="mono fw-bold text-danger">{{ k.nilai|angka_input }} <span class="sub">{{ k.satuan }}</span> {{ m.flag(k.flag) }}</span></li>{% endfor %}</ul>
-      {% else %}{{ m.empty('shield-check', 'Tidak ada nilai kritis.') }}{% endif %}
-    </div>
+{% block content %}
+<div class="flex flex-col gap-4">
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+    <section class="xl:col-span-8 rounded-lg bg-light-primary text-light-on-primary shadow-md grid grid-cols-1 md:grid-cols-12 items-stretch overflow-hidden relative">
+      <div class="md:col-span-7 p-6 flex flex-col justify-center gap-3 relative z-10">
+        <span class="inline-flex w-fit items-center gap-1.5 px-3 py-1 rounded-full bg-black/20 font-label text-label-sm">
+          {{ m.ico('calendar_today', 14) }}<span>{{ now.day }} {{ S.BULAN_PANJANG[now.month-1] }} {{ now.year }} • {{ now.strftime('%H:%M') }} WIB</span></span>
+        <h1 class="font-headline text-headline-md">Selamat {{ salam }}, {{ g.user.nama.split(',')[0] }}!</h1>
+        <p class="font-body text-body-md text-light-on-primary/95 text-pretty">Ringkasan Instalasi Laboratorium hari ini: {{ stat.total }} total order tercatat{% if stat.kritis %}, {{ stat.kritis }} nilai kritis memerlukan validasi dr. Sp.PK{% else %}, tidak ada nilai kritis yang menunggu{% endif %}.</p>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          {% if stat.kritis %}<a href="{{ url_for('results.index', status='validasi1') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-light-on-primary text-light-primary font-label text-label-md shadow-sm hover:bg-light-secondary-container">{{ m.ico('warning', 16) }}<span>Tinjau Nilai Kritis</span></a>{% endif %}
+          <a href="{{ url_for('orders.index') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-black/20 font-label text-label-md hover:bg-black/30"><span>Buka Antrian</span></a>
+        </div>
+      </div>
+      <div class="md:col-span-5 relative min-h-[210px] flex items-end justify-end overflow-hidden">
+        <img src="{{ url_for('static', filename='img/hero-lab.jpg') }}" alt="Ilustrasi Dokter Laboratorium" class="w-full h-full object-cover object-right">
+        <div aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-light-primary to-transparent"></div>
+      </div>
+    </section>
+    <aside class="xl:col-span-4 flex flex-col">
+      <section class="bg-light-surface-container-lowest rounded-md overflow-hidden shadow-sm h-full flex flex-col justify-between">
+        <div class="bg-light-primary text-light-on-primary px-5 py-3 flex items-center justify-between"><span class="font-label text-label-md">PROFIL PETUGAS</span>{{ m.ico('badge', 18) }}</div>
+        <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div class="w-16 h-16 rounded-full bg-light-secondary-container text-light-primary font-headline text-headline-md flex items-center justify-center border-2 border-light-secondary-container shrink-0">{{ g.user.nama|inisial }}</div>
+            <div class="min-w-0"><h3 class="font-title text-title-lg text-light-on-surface truncate">{{ g.user.nama }}</h3>
+              <p class="font-label text-label-sm text-light-primary">{{ ROLE_LABEL[g.user.role]|upper }}</p>
+              <p class="font-body text-body-sm text-light-on-surface-variant">{{ HOSPITAL }} • Shift {{ shift }}</p></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-3 border-t border-light-outline-variant text-center">
+            <div><p class="font-body text-body-sm text-light-on-surface-variant">Order</p><p class="font-title text-title-lg text-light-on-surface tabular-nums">{{ stat.total }}</p></div>
+            <div><p class="font-body text-body-sm text-light-on-surface-variant">Nilai Kritis</p><p class="font-title text-title-lg {{ 'text-critical' if stat.kritis else 'text-light-on-surface' }} tabular-nums">{{ stat.kritis }}</p></div>
+            <div><p class="font-body text-body-sm text-light-on-surface-variant">Rata TAT</p><p class="font-title text-title-lg text-success tabular-nums">{{ stat.tat }} mnt</p></div>
+          </div>
+        </div>
+      </section>
+    </aside>
   </div>
+
+  <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    {% for label, icon, n, note, tone, chip_txt in [
+      ('TOTAL ORDER', 'receipt_long', stat.total, 'Order hari ini', 'bg-light-secondary-container text-light-primary', stat.menunggu ~ ' Menunggu'),
+      ('DIPROSES', 'pending_actions', stat.proses, stat.dipanggil ~ ' dipanggil, ' ~ stat.analisa ~ ' analisa', 'bg-info-container text-on-info-container', 'Sedang berjalan'),
+      ('SELESAI', 'task_alt', stat.selesai, 'Hasil tervalidasi', 'bg-success-container text-on-success-container', 'TAT ' ~ stat.tat ~ ' mnt')] %}
+    <article class="bg-light-surface-container-lowest rounded-md p-5 shadow-sm flex flex-col justify-between gap-3">
+      <div class="flex items-center justify-between gap-2"><span class="font-label text-label-sm text-light-on-surface-variant">{{ label }}</span>
+        <span class="w-9 h-9 rounded {{ tone }} flex items-center justify-center shrink-0">{{ m.ico(icon, 20) }}</span></div>
+      <div class="flex items-baseline justify-between gap-2"><p class="font-headline text-headline-lg text-light-on-surface tabular-nums leading-none">{{ n }}</p>
+        <p class="font-body text-body-sm text-light-on-surface-variant text-right">{{ note }}</p></div>
+      <span class="w-fit px-2.5 py-0.5 rounded-full font-label text-label-sm {{ 'bg-warning-container text-on-warning-container' if loop.first else tone }}">{{ chip_txt }}</span>
+    </article>{% endfor %}
+  </section>
+
+  <section class="bg-light-surface-container-lowest rounded-md overflow-hidden shadow-sm">
+    <div class="px-5 py-4 border-b border-light-outline-variant flex items-center justify-between">
+      <div><h2 class="font-title text-title-lg text-light-on-surface">Order Terbaru</h2>
+        <p class="font-body text-body-sm text-light-on-surface-variant">Menampilkan {{ recent|length }} order terbaru dari total {{ stat.total }} order hari ini</p></div>
+      <a href="{{ url_for('orders.index') }}" class="font-label text-label-md text-light-primary hover:underline">Lihat semua</a></div>
+    {% if recent %}<div class="overflow-x-auto"><table class="w-full text-left border-collapse">
+      <thead class="bg-light-surface-container-low"><tr><th class="th">No. Order</th><th class="th">Pasien</th><th class="th">Pemeriksaan</th><th class="th">Antrian</th><th class="th">Status</th></tr></thead>
+      <tbody class="divide-y divide-light-outline-variant">{% for o in recent %}
+        <tr class="hover:bg-light-surface-container-low">
+          <td class="td"><a class="link-mono" href="{{ url_for('orders.detail', oid=o.id) }}">{{ o.no_order }}</a></td>
+          <td class="td font-body text-body-md">{{ o.pasien }}</td>
+          <td class="td font-body text-body-sm text-light-on-surface-variant">{{ o.tests }}</td>
+          <td class="td font-mono text-mono-md tabular-nums">{{ o.kode_antrian }}</td>
+          <td class="td">{{ m.chip(o.status) }}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}{{ m.empty('inbox', 'Belum ada order hari ini.') }}{% endif %}
+  </section>
 </div>
-{% endblock %}
-{% block scripts %}
-<script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
-<script>
-(function(){
-  var B="#1b6edc", ink="#5f7389";
-  Chart.defaults.font.family="Inter, system-ui, sans-serif"; Chart.defaults.color=ink;
-  new Chart(document.getElementById("c-trend"),{type:"bar",
-    data:{labels:{{ trend.labels|tojson }},datasets:[{data:{{ trend.data|tojson }},backgroundColor:B,borderRadius:6,maxBarThickness:34}]},
-    options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0},grid:{color:"#eef3f9"}},x:{grid:{display:false}}}}});
-  var sd={{ status_dist|tojson }}, names={menunggu:"Menunggu",dipanggil:"Dipanggil",sampel_diambil:"Sampel diambil",diperiksa:"Diperiksa",selesai:"Selesai",batal:"Batal"},
-      cols={menunggu:"#e0a526",dipanggil:"#8a63e0",sampel_diambil:"#2aa7d1",diperiksa:B,selesai:"#17875c",batal:"#9aa9b9"};
-  var ks=Object.keys(sd);
-  new Chart(document.getElementById("c-status"),{type:"doughnut",
-    data:{labels:ks.map(function(k){return names[k]}),datasets:[{data:ks.map(function(k){return sd[k]}),backgroundColor:ks.map(function(k){return cols[k]}),borderWidth:2}]},
-    options:{cutout:"62%",plugins:{legend:{position:"bottom",labels:{boxWidth:10,usePointStyle:true}}}}});
-  new Chart(document.getElementById("c-top"),{type:"bar",
-    data:{labels:{{ top|map(attribute='nama')|list|tojson }},datasets:[{data:{{ top|map(attribute='c')|list|tojson }},backgroundColor:B,borderRadius:5,maxBarThickness:18}]},
-    options:{indexAxis:"y",plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,ticks:{precision:0},grid:{color:"#eef3f9"}},y:{grid:{display:false}}}}});
-})();
-</script>
 {% endblock %}

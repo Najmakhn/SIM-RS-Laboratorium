@@ -1,0 +1,11 @@
+<div class="flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <h1 class="font-headline text-headline-lg text-light-on-surface">{{ 'Order Pemeriksaan Baru' if tab == 'baru' else 'Order & Antrian' }}</h1>
+    <p class="font-body text-body-md text-light-on-surface-variant">{{ 'Lengkapi data pasien, asal unit, diagnosa kerja, serta pilih pemeriksaan atau paket lab' if tab == 'baru' else 'Daftar order pemeriksaan laboratorium, pemanggilan antrian suara, dan penambahan order baru dalam satu laman' }}</p>
+  </div>
+  <a href="{{ url_for('public.queue_display') }}" target="_blank" class="btn btn-outline">{{ m.ico('tv') }}<span>Layar Display Antrian</span></a>
+</div>
+<div class="flex flex-wrap gap-2">
+  <a href="{{ url_for('orders.index') }}" class="{{ 'tab-on' if tab == 'daftar' else 'tab' }}">Daftar Order &amp; Antrian</a>
+  {% if g.user.role in ('admin','dokter','analis','kasir') %}<a href="{{ url_for('orders.baru') }}" class="{{ 'tab-on' if tab == 'baru' else 'tab' }}">+ Tambah Order Baru</a>{% endif %}
+</div>

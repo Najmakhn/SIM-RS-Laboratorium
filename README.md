@@ -9,118 +9,99 @@ Anggota Kelompok:
 4. Charist Vincent Nathanael (028)
 5. Najma Khoirun Nisa (034)
 
-Aplikasi web untuk Instalasi Laboratorium yang mengikuti alur 6 langkah dari kuliah tamu:
+Aplikasi web Instalasi Laboratorium (Flask + SQLite + Tailwind CSS) dengan tampilan mengikuti desain UI kelompok:
+header + dock menu setengah lingkaran, dashboard, antrian bersuara, sampel per tabung, validasi 2 tahap, billing, laporan & QC.
 
-| # | Langkah | Di aplikasi |
-|---|---------|-------------|
-| 1 | Order lab masuk dari dokter | **Order Baru** (pasien, dokter, pemeriksaan, cito/rutin) → nomor order, kode antrian `B-xx`, dan tagihan dibuat otomatis |
-| 2 | Pasien dipanggil ke lab | Tombol **Panggil** pada halaman order |
-| 3 | Cek identitas, ambil sampel | Form ambil sampel (wajib konfirmasi identitas, jenis sampel, waktu) |
-| 4 | Label sampel dengan barcode | Barcode Code128 otomatis + **cetak label** |
-| 5 | Periksa, input hasil per nilai | Form hasil: nilai rujukan per jenis kelamin, **flag H/L/HH/LL/A otomatis**, tombol *Ambil dari alat* (simulasi LIS) |
-| 6 | Validasi, hasil terkirim ke dokter | Tombol **Validasi & kirim** → hasil terkunci, bisa **dicetak/PDF** |
+## Alur kerja
 
-Sesuai slide: petugas mengisi waktu & jenis sampel serta validasi; sistem otomatis mengisi nilai rujukan, flag, jenis pemeriksaan, dan **input billing (tarif pemeriksaan)**.
+| Langkah | Fitur |
+|---|---|
+| 1. Order masuk | Order baru: pasien (autocomplete nama/NIK/RM), asal, dokter, prioritas **Rutin (B) / Cito (C) / STAT (S)**, puasa, diagnosa ICD-10, pilih tes atau **paket**; tarif otomatis per penjamin (BPJS/Umum/Asuransi) → Billing |
+| 2. Panggil | Antrian terpisah per prioritas, **panggilan suara** (Web Speech API), ulang panggilan, lewati, **layar TV** `/antrian` |
+| 3. Sampel | Verifikasi **2 identitas**, catat **tabung per jenis** (volume, status), **tolak sampel** (hemolisis, volume kurang, beku, salah tabung) + ambil ulang |
+| 4. Label | Barcode Code128 + QR per tabung (`SMP-20261205-004-A`), cetak label; scan barcode di kolom pencarian |
+| 5. Hasil | Nilai rujukan per jenis kelamin, **flag otomatis** H/L/KRITIS, **parameter turunan** (MCV, MCH, MCHC dari rumus), **delta check** vs kunjungan lalu, tombol *Tarik Hasil Alat (LIS)* (simulasi) |
+| 6. Validasi | **Tahap 1 Analis** (nilai kritis wajib dilaporkan) → **Tahap 2 dokter Sp.PK** → terkirim ke dokter; hasil terkunci; cetak hasil ber-kop dengan **QR verifikasi keaslian** |
+
+Tambahan: billing (diskon, bayar sebagian/DP, kuitansi), laporan (TAT, pendapatan, sampel ditolak, nilai kritis, ekspor **Excel**, cetak PDF), inventaris reagen, **QC Levey-Jennings** (aturan Westgard), master data (pemeriksaan + parameter + rumus, dokter, pasien dengan deteksi NIK ganda), **pengguna & hak akses (RBAC 5 peran)** dan audit log.
 
 ## Menjalankan
 
 Butuh Python 3.9+.
 
 ```bash
-git clone <url-repo-kelompok>
-cd simrs-lab
+git clone https://github.com/Najmakhn/SIM-RS-Laboratorium.git
+cd SIM-RS-Laboratorium
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+.venv\Scripts\activate           # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 python run.py                    # buka http://127.0.0.1:5000
 ```
 
 Database SQLite (`instance/simrs_lab.db`) dibuat otomatis beserta data contoh saat pertama dijalankan.
-Reset data contoh: `flask --app run init-db`.
+Semua aset (Tailwind, font, ikon, barcode, QR) sudah lokal: **tidak butuh internet dan tidak butuh Node**.
+Reset data contoh: `flask --app run init-db` (**menghapus seluruh isi database**).
 
+> **Database dari versi sebelum redesain?** Saat aplikasi dijalankan, skema lama otomatis terdeteksi: file lamanya
+> dicadangkan (`instance/simrs_lab.cadangan-<waktu>.db`) lalu database baru dibuat. Datanya memang data contoh.
 
-> **Catatan:** file database (`instance/*.db`) dan folder `__pycache__/` tidak disimpan di Git (lihat `.gitignore`).
+> **Catatan:** file database (`instance/*.db`), `.env`, dan `__pycache__/` tidak disimpan di Git (lihat `.gitignore`).
 > Setiap anggota membuat database sendiri di laptopnya, jadi jangan commit file `.db`.
-> Perintah `init-db` **menghapus seluruh isi database** lalu mengisi ulang data contoh.
-
-### Setelah menarik perubahan `.gitignore` (cukup sekali)
-
-Kalau `git pull` gagal dengan pesan *"Your local changes ... would be overwritten"* pada `instance/simrs_lab.db`:
-
-```bash
-cp instance/simrs_lab.db ../backup_simrs.db   # opsional, kalau ada data yang mau disimpan
-git restore instance/simrs_lab.db
-git pull
-python run.py                                 # database baru dibuat otomatis
-```
 
 ### Konfigurasi rahasia (`.env`)
 
-`SECRET_KEY` dipakai Flask untuk menandatangani cookie login, jadi nilainya harus rahasia dan tidak boleh ditulis di kode.
+`SECRET_KEY` dipakai Flask untuk menandatangani cookie login dan QR verifikasi hasil, jadi nilainya harus rahasia dan tidak boleh ditulis di kode.
 
 ```bash
 cp .env.example .env
 python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-Tempel hasil perintah kedua setelah `SECRET_KEY=` di file `.env`. File `.env` sudah ada di `.gitignore`, jadi tidak ikut ke GitHub.
-Kalau `SECRET_KEY` dikosongkan, aplikasi memakai kunci acak setiap kali dijalankan, sehingga semua pengguna otomatis logout saat server restart.
-Setelah menarik perubahan ini, jalankan lagi `pip install -r requirements.txt` karena ada library baru (`python-dotenv`).
-Mode debug Flask sekarang mati secara bawaan. Untuk menyalakannya saat development, tambahkan `FLASK_DEBUG=1` di `.env`. Jangan dinyalakan saat aplikasi online, karena halaman debug bisa menampilkan isi kode.
+Tempel hasil perintah kedua setelah `SECRET_KEY=` di file `.env`. File `.env` ada di `.gitignore`, jadi tidak ikut ke GitHub.
+Kalau `SECRET_KEY` dikosongkan, cookie memakai kunci acak setiap kali aplikasi dijalankan (semua pengguna logout saat restart).
+Mode debug Flask mati secara bawaan. Untuk development, tambahkan `FLASK_DEBUG=1` di `.env`. Jangan dinyalakan saat aplikasi online.
 
-**Akun demo**: `admin / admin123` · `analis / analis123` · `dokter / dokter123`
+### Akun demo
 
-| Peran | Hak akses |
-|-------|-----------|
-| admin | semua fitur, master data, pembayaran |
-| analis | panggil, ambil sampel, input hasil, validasi, order |
-| dokter | buat/batalkan order, validasi hasil, lihat hasil |
+| Akun | Password | Peran |
+|---|---|---|
+| admin | admin123 | Administrator (semua fitur) |
+| analis | analis123 | Analis: panggil, sampel, hasil, validasi tahap 1, stok & QC |
+| dokter | dokter123 | Dokter pengirim: order, lihat hasil |
+| kasir | kasir123 | Kasir: billing, pasien |
+| patologi | patologi123 | Dokter Sp.PK: validasi akhir tahap 2 |
+
+Keamanan login: akun dikunci 5 menit setelah 5 kali salah password, dan sesi login habis setelah 8 jam.
 
 ## Pemetaan kriteria penilaian EAS
 
 | Kriteria | Pemenuhan |
 |----------|-----------|
-| Front-End | Bootstrap 5 (lokal, tanpa CDN), layout sidebar, stepper alur 6 langkah, dashboard Chart.js, responsif, halaman cetak |
-| Menu Pencarian | Pencarian global (pasien/No. RM/order/antrian/**scan barcode**), pencarian + filter di Order, Pasien, Pemeriksaan, Dokter, Billing, Laporan; autocomplete pasien di form order |
-| Fungsionalitas | Alur 6 langkah dengan validasi urutan status, validasi input, kontrol peran, token CSRF, hasil terkunci setelah validasi, login dikunci 5 menit setelah 5 kali gagal, sesi login habis setelah 8 jam tidak aktif |
-| Integrasi Database | SQLite, 11 tabel berelasi (`schema.sql`), semua halaman membaca/menulis database, audit trail status |
-| Kompleksitas & Kelengkapan | Nilai rujukan per jenis kelamin, nilai kritis, hasil kualitatif, billing & pembayaran, riwayat nilai pasien, dashboard & TAT, laporan + ekspor CSV, CRUD pasien/pemeriksaan/dokter |
+| Front-End | Tailwind CSS (lokal, tanpa CDN), header + dock menu setengah lingkaran, dashboard, stepper validasi 2 tahap, QC Levey-Jennings, responsif, halaman cetak |
+| Menu Pencarian | Pencarian global (pasien/NIK/No. RM/order/antrian/**scan barcode**), pencarian + filter di Order, Pasien, Pemeriksaan, Dokter, Billing, Laporan; autocomplete pasien di form order |
+| Fungsionalitas | Alur 6 langkah dengan validasi urutan status, validasi input, RBAC 5 peran, token CSRF, hasil terkunci setelah validasi, login dikunci setelah 5 kali gagal, sesi habis 8 jam |
+| Integrasi Database | SQLite (`schema.sql` + `migrations/`), semua halaman membaca/menulis database, katalog dari CSV, audit trail |
+| Kompleksitas & Kelengkapan | Penjamin & tarif per penjamin, nilai rujukan per jenis kelamin, nilai kritis, parameter turunan, delta check, sampel per tabung & penolakan, billing DP, inventaris, QC, laporan + ekspor Excel |
 
 ## Struktur proyek
 
 ```
 simrs-lab/
-├── run.py                # titik masuk
-├── schema.sql            # skema database
-├── migrations/          # perubahan skema bernomor (0001_..., 0002_...)
-├── dataset_master_lab.csv  # master katalog pemeriksaan + parameter + nilai rujukan
-├── requirements.txt
+├── run.py · schema.sql · requirements.txt · .env.example
+├── dataset_master_lab.csv    # master katalog pemeriksaan + parameter + nilai rujukan
+├── migrations/               # perubahan skema bernomor (0001_..., 0002_...)
 ├── app/
-│   ├── __init__.py       # app factory, CSRF, filter template
-│   ├── db.py             # koneksi SQLite
-│   ├── catalog.py        # import master katalog dari CSV
-│   ├── services.py       # flag otomatis, penomoran, status
-│   ├── seed.py           # data contoh (14 hari + antrian hari ini)
-│   ├── routes/           # dashboard, orders, patients, master, billing, reports, auth
-│   ├── templates/        # Jinja2 + Bootstrap
-│   └── static/           # css, js, vendor (bootstrap, chart.js, jsbarcode)
-└── tests/test_app.py     # tes alur 6 langkah
-```
-
-## Skema database (ERD ringkas)
-
-```mermaid
-erDiagram
-  patient ||--o{ lab_order : "punya"
-  doctor ||--o{ lab_order : "mengirim"
-  lab_order ||--|{ order_test : "meminta"
-  lab_test ||--o{ order_test : ""
-  lab_test ||--|{ test_parameter : "memiliki"
-  lab_order ||--o{ order_result : "hasil"
-  test_parameter ||--o{ order_result : ""
-  lab_order ||--|| billing : "tagihan"
-  lab_order ||--o{ status_log : "jejak"
-  user ||--o{ status_log : "oleh"
+│   ├── __init__.py           # app factory, RBAC, CSRF, perintah CLI
+│   ├── db.py                 # koneksi SQLite + migrasi
+│   ├── catalog.py            # import master katalog dari CSV
+│   ├── services.py           # flag, rumus turunan, penomoran, billing, QC
+│   ├── seed.py               # data contoh (14 hari + antrian hari ini)
+│   ├── routes/               # auth dashboard orders samples results patients master billing reports public
+│   ├── templates/            # Jinja2 + kelas Tailwind
+│   └── static/               # css (tailwind.css hasil build), js, fonts, vendor, img
+├── tests/test_app.py         # python -m pytest -q
+├── tailwind.config.js · package.json   # hanya untuk membangun ulang CSS
+└── index.html · assets/ · README-UPLOAD.txt   # demo statis untuk GitHub Pages
 ```
 
 ## Master katalog pemeriksaan (dataset CSV)
@@ -136,20 +117,39 @@ flask --app run import-master path/ke/file_lain.csv
 ```
 
 Pemeriksaan dicocokkan berdasarkan `test_kode`, parameter berdasarkan `param_nama` di dalam pemeriksaannya. Yang sudah ada diperbarui, yang belum ada ditambahkan.
-Sebelum disimpan, isi CSV dicek dulu (kolom wajib, tipe `angka`/`pilihan`, angka valid, `nilai_normal` termasuk pilihan). Kalau ada yang salah, import dibatalkan dan nomor barisnya ditampilkan.
-Database yang dibuat sebelum katalog ini dipakai masih berisi katalog contoh lama (kode `DL`, `GDS`, dan seterusnya). Jalankan `flask --app run init-db` sekali supaya katalognya ikut berganti. Datanya memang data contoh, jadi aman di-reset.
+Sebelum disimpan, isi CSV dicek dulu (kolom wajib, tipe `angka`/`pilihan`, angka valid, `nilai_normal` termasuk pilihan, rumus valid). Kalau ada yang salah, import dibatalkan dan nomor barisnya ditampilkan.
 Kolom `contoh_normal` dan `contoh_abnormal_kritis` tidak disimpan ke database, tetapi dipakai tes otomatis untuk memastikan flag H/L/HH/LL/A tetap benar.
+
+**Kolom opsional** (boleh tidak ada atau dikosongkan):
+
+| Kolom | Fungsi |
+|---|---|
+| `kode_param` | Kode singkat parameter (HB, HCT, ...) untuk rumus. Kosong = dibuat dari nama |
+| `rumus` | Parameter turunan dari kode lain dalam tes yang sama, mis. `HB/HCT*100` (MCHC) |
+| `tabung` | Jenis tabung. Kosong = menurut `jenis_sampel` (Darah EDTA → EDTA ungu, Serum → SST kuning, Urin → pot urin) |
+| `tarif_bpjs`, `tarif_asuransi` | Tarif khusus penjamin. Kosong = sama dengan `tarif` |
 
 ## Mengubah struktur database (migration)
 
-Jangan mengubah `schema.sql` untuk menambah tabel, kolom, atau indeks. Buat file migrasi baru di folder `migrations/`:
+Untuk menambah tabel, kolom, atau indeks, buat file migrasi baru di folder `migrations/`:
 
 1. Beri nama dengan nomor urut berikutnya, misalnya `migrations/0002_tambah_kolom_email_pasien.sql`.
 2. Isi dengan perintah SQL, misalnya `ALTER TABLE patient ADD COLUMN email TEXT;`. Jangan menulis `BEGIN` atau `COMMIT`, karena setiap file sudah otomatis dijalankan dalam satu transaksi.
 3. Jalankan `python run.py` atau `flask --app run migrate`. Migrasi yang belum pernah dijalankan akan diterapkan, dan **data lama tidak dihapus**.
 
-Versi database tersimpan di `PRAGMA user_version`. Setelah teman-teman menarik migrasi baru dari GitHub, database mereka otomatis ikut diperbarui saat aplikasi dijalankan.
-Kalau dua branch sama-sama membuat nomor yang sama, aplikasi menolak jalan dengan pesan "Nomor migrasi dobel". Ganti nomor file di branch yang belakangan sebelum pull request di-merge.
+Versi database tersimpan di `PRAGMA user_version`. Kalau dua branch membuat nomor yang sama, aplikasi menolak jalan dengan pesan "Nomor migrasi dobel": ganti nomor file di branch yang belakangan sebelum pull request di-merge.
+> Redesain ini mengubah `schema.sql` sekali (tabel `specimen`, `payment`, `qc_result`, dst.). Perubahan berikutnya sebaiknya lewat `migrations/`.
+
+## Mengubah tampilan (opsional, butuh Node.js)
+
+Template memakai kelas Tailwind (token desain di `tailwind.config.js`). Setelah mengubah template/kelas:
+
+```bash
+npm install
+npm run build:css      # menghasilkan app/static/css/tailwind.css (file ini ikut di-commit)
+```
+
+Ikon memakai subset Material Symbols (`app/static/fonts/material-symbols-subset.woff2`). Bila menambah ikon baru, subset perlu dibuat ulang.
 
 ## Tes
 
@@ -160,9 +160,12 @@ python -m pytest -q
 
 ## Kolaborasi GitHub
 
-Satu repository per kelompok. Tambahkan anggota di *Settings → Collaborators*, lalu bekerja dengan branch dan pull request.
+Satu repository per kelompok. Bekerja dengan branch dan pull request, jangan langsung ke `main`.
 Jangan membuka atau mengubah modul kelompok lain.
 
 ## Catatan
 
+`LIS & SATUSEHAT Aktif`, *Tarik Hasil Alat (LIS)* dan *Sinkron Pendaftaran SIMRS* **disimulasikan** (tidak terhubung ke alat/layanan nyata).
 Nilai rujukan pada data contoh bersifat umum untuk keperluan pembelajaran, bukan acuan klinis.
+Suara antrian memakai suara bawaan browser (butuh dukungan bahasa Indonesia di perangkat).
+Halaman `index.html` + `assets/` adalah demo statis lama untuk GitHub Pages dan belum memakai tampilan baru.

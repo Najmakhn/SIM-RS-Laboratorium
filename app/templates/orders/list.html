@@ -1,46 +1,82 @@
 {% extends "base.html" %}{% block title %}Order & Antrian{% endblock %}
-{% block content %}
 {% import "_macros.html" as m with context %}
-<div class="pagehead"><div><h1>Order &amp; Antrian</h1><p>Daftar order laboratorium dari dokter.</p></div>
-  <a class="btn btn-primary" href="{{ url_for('orders.baru') }}"><i class="bi bi-plus-lg me-1"></i>Order baru</a></div>
+{% block content %}
+{% set tab = 'daftar' %}{% include "orders/_tabs.html" %}
+{% set can_lab = g.user.role in ('admin','analis') %}
 
-<div class="card">
-  <div class="card-b border-bottom">
-    <form class="row g-2 align-items-center" method="get">
-      <div class="col-lg-5"><div class="position-relative">
-        <i class="bi bi-search position-absolute top-50 translate-middle-y ms-3 text-secondary"></i>
-        <input class="form-control ps-5" name="q" value="{{ q }}" placeholder="Cari pasien, No. RM, no. order, antrian, barcode, dokter, pemeriksaan…"></div></div>
-      <div class="col-6 col-lg-2"><select class="form-select" name="tanggal" onchange="this.form.submit()">
-        <option value="">Semua tanggal</option><option value="hari_ini" {{ 'selected' if tanggal=='hari_ini' }}>Hari ini</option></select></div>
-      <div class="col-6 col-lg-2"><select class="form-select" name="prioritas" onchange="this.form.submit()">
-        <option value="">Semua prioritas</option><option value="cito" {{ 'selected' if prioritas=='cito' }}>Cito</option>
-        <option value="rutin" {{ 'selected' if prioritas=='rutin' }}>Rutin</option></select></div>
-      <input type="hidden" name="status" value="{{ status }}">
-      <div class="col-auto"><button class="btn btn-primary">Cari</button>
-        {% if q or status or tanggal or prioritas %}<a class="btn btn-link" href="{{ url_for('orders.index') }}">Reset</a>{% endif %}</div>
-    </form>
-    <div class="filters mt-3">
-      <a class="chip {{ 'on' if not status }}" href="{{ url_for('orders.index', q=q, tanggal=tanggal, prioritas=prioritas) }}">Semua</a>
-      {% for k in ['menunggu','dipanggil','sampel_diambil','diperiksa','selesai','batal'] %}
-      <a class="chip {{ 'on' if status == k }}" href="{{ url_for('orders.index', q=q, tanggal=tanggal, prioritas=prioritas, status=k) }}">{{ STATUS[k].label }}{% if counts.get(k) %}<em>{{ counts[k] }}</em>{% endif %}</a>
-      {% endfor %}
-      <span class="sub ms-1">(angka = order hari ini)</span>
+<!-- Antrian aktif -->
+<section class="grid grid-cols-1 xl:grid-cols-12 gap-4" {% if request.args.get('speak') and current %}data-speak="Antrian {{ current.kode_antrian|replace('-', ' ') }}, {{ current.pasien }}, silakan menuju ke laboratorium"{% endif %}>
+  <div class="xl:col-span-7 bg-light-primary text-light-on-primary rounded-lg shadow-md p-6 flex flex-col gap-4">
+    {% if current %}
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div><span class="font-label text-label-sm text-light-on-primary/80">ANTRIAN</span>
+        <p class="font-mono text-[56px] leading-none font-semibold tabular-nums">{{ current.kode_antrian }}</p></div>
+      <span class="px-3 py-1 rounded-full bg-black/20 font-label text-label-sm">Sedang Dipanggil</span>
     </div>
+    <div><h2 class="font-headline text-headline-md">{{ current.pasien }}</h2>
+      <p class="font-body text-body-md text-light-on-primary/90">{{ current.no_order }} • {{ current.tests }} • {{ current.unit_asal or current.asal }}</p>
+      <p class="font-body text-body-sm text-light-on-primary/80 mt-1">Waktu tunggu: <span id="wait-timer" data-since="{{ current.waktu_panggil }}" class="font-mono">—</span></p></div>
+    {% if can_lab %}<div class="flex flex-wrap gap-2">
+      <form method="post" action="{{ url_for('orders.panggil', oid=current.id) }}">{{ m.csrf() }}<button class="btn bg-light-on-primary text-light-primary hover:bg-light-secondary-container">{{ m.ico('volume_up') }}Ulang Panggilan</button></form>
+      <form method="post" action="{{ url_for('orders.lewati', oid=current.id) }}">{{ m.csrf() }}<button class="btn bg-black/20 hover:bg-black/30">{{ m.ico('skip_next') }}Lewati</button></form>
+      <a href="{{ url_for('samples.form', oid=current.id) }}" class="btn bg-black/20 hover:bg-black/30">{{ m.ico('qr_code_scanner') }}Ambil Sampel</a></div>{% endif %}
+    {% else %}
+    <div class="py-6"><span class="font-label text-label-sm text-light-on-primary/80">ANTRIAN</span>
+      <p class="font-headline text-headline-md mt-1">Belum ada pasien yang sedang dipanggil</p>
+      <p class="font-body text-body-md text-light-on-primary/90 mt-1">{{ waiting }} pasien menunggu. Pilih “Panggil” pada tabel atau panggil antrian berikutnya.</p>
+      {% set first = nxt.stat or nxt.cito or nxt.rutin %}
+      {% if first and can_lab %}<form method="post" action="{{ url_for('orders.panggil', oid=first.id) }}" class="mt-4">{{ m.csrf() }}
+        <button class="btn bg-light-on-primary text-light-primary hover:bg-light-secondary-container">{{ m.ico('campaign') }}Panggil {{ first.kode_antrian }} — {{ first.pasien }}</button></form>{% endif %}</div>
+    {% endif %}
   </div>
-  {% if rows %}
-  <div class="table-responsive"><table class="tbl">
-    <thead><tr><th>Antrian</th><th>No. Order</th><th>Pasien</th><th>Pemeriksaan</th><th>Dokter</th><th>Waktu</th><th>Status</th><th class="num">Tagihan</th></tr></thead>
-    <tbody>{% for o in rows %}<tr>
-      <td><span class="qcode">{{ o.kode_antrian }}</span>{% if o.prioritas == 'cito' %}<span class="cito">CITO</span>{% endif %}</td>
-      <td class="mono"><a class="rowlink" href="{{ url_for('orders.detail', oid=o.id) }}">{{ o.no_order }}</a><div class="sub">{{ o.asal }}</div></td>
-      <td>{{ o.pasien }}<div class="sub">{{ o.no_rm }}</div></td>
-      <td class="sub" style="max-width:240px">{{ o.tests }}</td>
-      <td class="sub">{{ o.dokter }}</td>
-      <td class="mono sub">{{ o.tgl_order|tgl }}<div>{{ o.tgl_order|jam }}</div></td>
-      <td>{{ m.badge(o.status) }}</td>
-      <td class="num">{{ o.total|rp }}<div class="sub">{{ 'Lunas' if o.bayar == 'lunas' else 'Belum bayar' }}</div></td></tr>{% endfor %}</tbody>
-  </table></div>
-  {{ m.pager(hal, total, per_page, 'orders.index', q=q, status=status, tanggal=tanggal, prioritas=prioritas) }}
+  <div class="xl:col-span-5 card p-5 flex flex-col gap-3">
+    <div class="flex items-center justify-between"><h2 class="font-title text-title-lg text-light-on-surface">Antrian Terpisah per Prioritas</h2>
+      <span class="font-body text-body-sm text-light-on-surface-variant">{{ waiting }} menunggu</span></div>
+    <div class="grid grid-cols-3 gap-3 flex-1">
+      {% for k, lab, tone in [('stat','STAT (IGD)','bg-critical-container text-on-critical-container'), ('cito','Cito','bg-warning-container text-on-warning-container'), ('rutin','Rutin','bg-light-secondary-container text-light-on-secondary-container')] %}
+      <div class="rounded-md p-3 {{ tone }} flex flex-col gap-1 justify-between"><span class="font-label text-label-sm">{{ lab }}</span>
+        <p class="font-mono text-[28px] font-semibold tabular-nums leading-none">{{ nxt[k].kode_antrian if nxt[k] else '—' }}</p>
+        <span class="font-body text-body-sm truncate">{{ nxt[k].pasien if nxt[k] else 'Kosong' }}</span></div>{% endfor %}
+    </div>
+    <p class="font-body text-body-sm text-light-on-surface-variant">Urutan panggil: STAT → Cito → Rutin, lalu berdasarkan waktu masuk.</p>
+  </div>
+</section>
+
+<!-- Daftar order -->
+<section class="card overflow-hidden">
+  <form method="get" class="p-4 border-b border-light-outline-variant bg-light-surface-container-low flex flex-wrap items-center gap-2">
+    <div class="relative flex-1 min-w-[220px]"><span class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2">search</span>
+      <input type="search" name="q" value="{{ q }}" placeholder="Cari nomor order atau nama pasien..." class="input pl-10"></div>
+    <select name="status" class="input w-auto" onchange="this.form.submit()"><option value="">Semua Status</option>
+      {% for k, v in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if f.status == k }}>{{ v.label }}</option>{% endfor %}</select>
+    <select name="prioritas" class="input w-auto" onchange="this.form.submit()"><option value="">Semua Prioritas</option>
+      {% for k, v in PRIORITAS.items() %}<option value="{{ k }}" {{ 'selected' if f.prioritas == k }}>{{ v.label }}</option>{% endfor %}</select>
+    <select name="asal" class="input w-auto" onchange="this.form.submit()"><option value="">Semua Asal Order</option>
+      {% for a in ASAL %}<option {{ 'selected' if f.asal == a }}>{{ a }}</option>{% endfor %}</select>
+    <button class="btn btn-primary">Cari</button>
+    {% if q or f.status or f.prioritas or f.asal %}<a href="{{ url_for('orders.index') }}" class="btn btn-outline">Reset</a>{% endif %}
+  </form>
+  {% if rows %}<div class="overflow-x-auto"><table class="w-full text-left border-collapse">
+    <thead class="bg-light-surface-container-low border-b border-light-outline-variant"><tr>
+      <th class="th">No. Order</th><th class="th">Pasien</th><th class="th">Pemeriksaan</th><th class="th">Antrian</th><th class="th">Status</th><th class="th">Aksi</th></tr></thead>
+    <tbody class="divide-y divide-light-outline-variant">{% for o in rows %}
+      <tr class="hover:bg-light-surface-container-low">
+        <td class="td"><a class="link-mono" href="{{ url_for('orders.detail', oid=o.id) }}">{{ o.no_order }}</a></td>
+        <td class="td"><p class="font-body text-body-md">{{ o.pasien }}</p><p class="font-body text-body-sm text-light-on-surface-variant">{{ o.no_rm }} • {{ o.asal if o.asal == 'IGD' else o.penjamin }}</p></td>
+        <td class="td font-body text-body-sm text-light-on-surface-variant max-w-[260px]">{{ o.tests }}</td>
+        <td class="td font-mono text-mono-md tabular-nums">{{ o.kode_antrian }}{{ m.prio_tag(o) }}</td>
+        <td class="td">{{ m.chip(o.status) }}</td>
+        <td class="td">
+          {% if o.status == 'menunggu' and can_lab %}
+            <form method="post" action="{{ url_for('orders.panggil', oid=o.id) }}">{{ m.csrf() }}<button class="btn btn-primary btn-sm">Panggil</button></form>
+          {% elif o.status == 'dipanggil' and can_lab %}<a class="btn btn-primary btn-sm" href="{{ url_for('samples.form', oid=o.id) }}">Ambil Sampel</a>
+          {% elif o.status == 'sampel_diambil' and can_lab %}<a class="btn btn-primary btn-sm" href="{{ url_for('results.form', oid=o.id) }}">Input Hasil</a>
+          {% elif o.status in ('diperiksa','validasi1') %}<a class="btn btn-primary btn-sm" href="{{ url_for('results.form', oid=o.id) }}">Validasi Hasil</a>
+          {% elif o.status == 'selesai' %}<a class="btn btn-outline btn-sm" href="{{ url_for('results.form', oid=o.id) }}">Lihat Hasil</a>
+          {% elif o.status != 'batal' %}<a class="btn btn-outline btn-sm" href="{{ url_for('orders.detail', oid=o.id) }}">Lihat</a>
+          {% else %}<span class="text-body-sm text-light-outline">—</span>{% endif %}
+        </td></tr>{% endfor %}</tbody></table></div>
   {% else %}{{ m.empty('inbox', 'Tidak ada order yang cocok dengan pencarian.') }}{% endif %}
-</div>
+  {{ m.pager(hal, total, per_page, 'orders.index', q=q, status=f.status, prioritas=f.prioritas, asal=f.asal) }}
+</section>
 {% endblock %}

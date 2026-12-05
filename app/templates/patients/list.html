@@ -1,20 +1,30 @@
-{% extends "base.html" %}{% block title %}Pasien{% endblock %}
-{% block content %}
+{% extends "base.html" %}{% block title %}Data Pasien{% endblock %}
 {% import "_macros.html" as m with context %}
-<div class="pagehead"><div><h1>Data pasien</h1><p>Master pasien dan riwayat pemeriksaan laboratorium.</p></div>
-  <a class="btn btn-primary" href="{{ url_for('patients.baru') }}"><i class="bi bi-person-plus me-1"></i>Pasien baru</a></div>
-<div class="card">
-  <div class="card-b border-bottom"><form class="d-flex gap-2" method="get">
-    <input class="form-control" style="max-width:460px" name="q" value="{{ q }}" placeholder="Cari nama, No. RM, no. HP, alamat…">
-    <button class="btn btn-primary">Cari</button>{% if q %}<a class="btn btn-link" href="{{ url_for('patients.index') }}">Reset</a>{% endif %}</form></div>
-  {% if rows %}<div class="table-responsive"><table class="tbl">
-    <thead><tr><th>No. RM</th><th>Nama</th><th>JK</th><th>Umur</th><th>Alamat</th><th>No. HP</th><th class="num">Order lab</th><th></th></tr></thead>
-    <tbody>{% for p in rows %}<tr>
-      <td class="mono fw-semibold">{{ p.no_rm }}</td><td><a class="rowlink" href="{{ url_for('patients.detail', pid=p.id) }}">{{ p.nama }}</a></td>
-      <td>{{ p.jenis_kelamin }}</td><td>{{ p.tgl_lahir|umur }} th</td><td class="sub">{{ p.alamat }}</td><td class="sub mono">{{ p.no_hp }}</td>
-      <td class="num">{{ p.n_order }}</td>
-      <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('orders.baru', patient_id=p.id) }}">Order lab</a></td></tr>{% endfor %}</tbody></table></div>
-  {{ m.pager(hal, total, per_page, 'patients.index', q=q) }}
-  {% else %}{{ m.empty('person-x', 'Pasien tidak ditemukan.') }}{% endif %}
-</div>
+{% block content %}
+{% call m.page_head('Data Pasien & Riwayat', 'Manajemen data pasien terintegrasi SIMRS dengan auto-generate No. RM & deteksi duplikat NIK') %}
+  {% if g.user.role in ('admin','kasir') %}<form method="post" action="{{ url_for('patients.sinkron') }}">{{ m.csrf() }}<button class="btn btn-outline">{{ m.ico('sync') }}Sinkron Pendaftaran SIMRS</button></form>{% endif %}
+  {% if g.user.role != 'patologi' %}<a href="{{ url_for('patients.baru') }}" class="btn btn-primary">{{ m.ico('person_add') }}Tambah Pasien</a>{% endif %}{% endcall %}
+{% set mtab = 'patients' %}{% include "master/_tabs.html" %}
+<section class="card overflow-hidden">
+  <form method="get" class="p-4 border-b border-light-outline-variant bg-light-surface-container-low flex flex-wrap gap-2">
+    <div class="relative flex-1 min-w-[240px]"><span class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2">search</span>
+      <input type="search" name="q" value="{{ q }}" placeholder="Cari No. RM, NIK, nama, atau no. HP..." class="input pl-10"></div>
+    <select name="penjamin" class="input w-auto" onchange="this.form.submit()"><option value="">Semua Penjamin</option>
+      {% for k in PENJAMIN %}<option value="{{ k }}" {{ 'selected' if pj == k }}>{{ S.PENJAMIN_LABEL[k] }}</option>{% endfor %}</select>
+    <button class="btn btn-primary">Cari</button>{% if q or pj %}<a href="{{ url_for('patients.index') }}" class="btn btn-outline">Reset</a>{% endif %}</form>
+  {% if rows %}<div class="overflow-x-auto"><table class="w-full text-left border-collapse">
+    <thead class="bg-light-surface-container-low border-b border-light-outline-variant"><tr><th class="th">No. RM</th><th class="th">Pasien &amp; NIK</th><th class="th">Tgl Lahir / Gender</th><th class="th">Kontak &amp; Alamat</th><th class="th">Penjamin</th><th class="th">Aksi</th></tr></thead>
+    <tbody class="divide-y divide-light-outline-variant">{% for p in rows %}<tr class="hover:bg-light-surface-container-low">
+      <td class="td font-mono text-mono-md text-light-primary tabular-nums">{{ p.no_rm }}</td>
+      <td class="td"><p class="font-body text-body-md">{{ p.nama }}</p><p class="font-mono text-mono-sm text-light-on-surface-variant">NIK {{ p.nik or '—' }}</p></td>
+      <td class="td font-body text-body-sm">{{ p.tgl_lahir|dmy }} ({{ p.jenis_kelamin }})</td>
+      <td class="td font-body text-body-sm text-light-on-surface-variant">{{ p.no_hp }} • {{ p.alamat }}</td>
+      <td class="td">{{ m.penjamin_chip(p.penjamin) }}</td>
+      <td class="td"><div class="flex flex-wrap gap-1.5">
+        <a class="btn btn-outline btn-sm" href="{{ url_for('patients.detail', pid=p.id) }}">Riwayat</a>
+        {% if g.user.role != 'patologi' %}<a class="btn btn-outline btn-sm" href="{{ url_for('patients.edit', pid=p.id) }}">Ubah</a>{% endif %}
+        {% if g.user.role == 'admin' %}<form method="post" action="{{ url_for('patients.hapus', pid=p.id) }}" data-confirm="Hapus pasien {{ p.nama }}?">{{ m.csrf() }}<button class="btn btn-danger-outline btn-sm">Hapus</button></form>{% endif %}</div></td></tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ m.empty('person_off', 'Pasien tidak ditemukan.') }}{% endif %}
+  {{ m.pager(hal, total, per_page, 'patients.index', q=q, penjamin=pj) }}
+</section>
 {% endblock %}
