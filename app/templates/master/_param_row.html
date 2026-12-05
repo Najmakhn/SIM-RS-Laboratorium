@@ -1,11 +1,13 @@
 {% macro v(x) %}{{ '' if x is none else x }}{% endmacro %}
 <tr>
-  <td><input type="hidden" name="p_id" value="{{ p.id if p else '' }}"><input class="form-control form-control-sm" name="p_nama" value="{{ p.nama if p else '' }}" style="min-width:140px"></td>
-  <td><input class="form-control form-control-sm" name="p_satuan" value="{{ p.satuan or '' if p else '' }}" style="width:80px"></td>
-  <td><select class="form-select form-select-sm" name="p_tipe"><option value="angka" {{ 'selected' if p and p.tipe == 'angka' }}>angka</option><option value="pilihan" {{ 'selected' if p and p.tipe == 'pilihan' }}>pilihan</option></select></td>
-  {% for f in ['ref_min_l','ref_max_l','ref_min_p','ref_max_p','krit_min','krit_max'] %}
-  <td><input class="form-control form-control-sm" style="width:84px" name="p_{{ ['minl','maxl','minp','maxp','kmin','kmax'][loop.index0] }}" value="{{ v(p[f]) if p else '' }}"></td>{% endfor %}
-  <td><input class="form-control form-control-sm" name="p_pilihan" value="{{ p.pilihan or '' if p else '' }}" style="min-width:150px"></td>
-  <td><input class="form-control form-control-sm" name="p_normal" value="{{ p.nilai_normal or '' if p else '' }}" style="width:100px"></td>
-  <td><input class="form-control form-control-sm" type="number" min="0" max="4" name="p_desimal" value="{{ p.desimal if p else 0 }}" style="width:64px"></td>
+  <td class="p-2"><input type="hidden" name="p_id" value="{{ p.id if p else '' }}"><input class="input input-sm font-mono w-20" name="p_kode" value="{{ p.kode if p else '' }}" placeholder="HB"></td>
+  <td class="p-2"><input class="input input-sm min-w-[150px]" name="p_nama" value="{{ p.nama if p else '' }}"></td>
+  <td class="p-2"><input class="input input-sm w-20" name="p_satuan" value="{{ (p.satuan or '') if p else '' }}"></td>
+  <td class="p-2"><select class="input input-sm w-24" name="p_tipe"><option value="angka" {{ 'selected' if p and p.tipe == 'angka' }}>angka</option><option value="pilihan" {{ 'selected' if p and p.tipe == 'pilihan' }}>pilihan</option></select></td>
+  {% for f, nm in [('ref_min_l','p_minl'),('ref_max_l','p_maxl'),('ref_min_p','p_minp'),('ref_max_p','p_maxp'),('krit_min','p_kmin'),('krit_max','p_kmax')] %}
+  <td class="p-2"><input class="input input-sm font-mono w-20" name="{{ nm }}" value="{{ v(p[f]) if p else '' }}"></td>{% endfor %}
+  <td class="p-2"><input class="input input-sm min-w-[140px]" name="p_pilihan" value="{{ (p.pilihan or '') if p else '' }}" placeholder="Negatif|+1|+2"></td>
+  <td class="p-2"><input class="input input-sm w-24" name="p_normal" value="{{ (p.nilai_normal or '') if p else '' }}"></td>
+  <td class="p-2"><input class="input input-sm w-16" type="number" min="0" max="4" name="p_desimal" value="{{ p.desimal if p else 1 }}"></td>
+  <td class="p-2"><input class="input input-sm font-mono w-32" name="p_rumus" value="{{ (p.rumus or '') if p else '' }}" placeholder="HB/HCT*100"></td>
 </tr>

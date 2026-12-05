@@ -1,28 +1,30 @@
-{% extends "base.html" %}{% block title %}{{ 'Ubah' if t else 'Baru' }} pemeriksaan{% endblock %}
+{% extends "base.html" %}{% block title %}{{ 'Ubah' if t else 'Baru' }} Pemeriksaan{% endblock %}
+{% import "_macros.html" as m with context %}
 {% block content %}
-{% set ro = g.user.role != 'admin' %}
-<div class="pagehead"><div><h1>{{ t.nama if t else 'Pemeriksaan baru' }}</h1><p>Parameter dan nilai rujukan dipakai untuk flag otomatis saat input hasil.</p></div></div>
-<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<fieldset {{ 'disabled' if ro }}>
-<div class="card mb-3"><div class="card-b row g-3">
-  <div class="col-md-2"><label class="form-label">Kode</label><input class="form-control" name="kode" required value="{{ t.kode if t else '' }}"></div>
-  <div class="col-md-4"><label class="form-label">Nama pemeriksaan</label><input class="form-control" name="nama" required value="{{ t.nama if t else '' }}"></div>
-  <div class="col-md-3"><label class="form-label">Kategori</label><input class="form-control" name="kategori" required list="kat" value="{{ t.kategori if t else '' }}">
-    <datalist id="kat"><option>Hematologi<option>Kimia Klinik<option>Urinalisis<option>Imunologi</datalist></div>
-  <div class="col-md-3"><label class="form-label">Jenis sampel</label><input class="form-control" name="jenis_sampel" required value="{{ t.jenis_sampel if t else '' }}"></div>
-  <div class="col-md-3"><label class="form-label">Tarif (Rp)</label><input class="form-control" type="number" min="0" name="tarif" required value="{{ t.tarif if t else 0 }}"></div>
-  <div class="col-md-3 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="aktif" id="ak" {{ 'checked' if not t or t.aktif }}><label for="ak" class="form-check-label">Aktif</label></div></div>
-</div></div>
-<div class="card"><div class="card-h"><h2>Parameter &amp; nilai rujukan</h2>
-  <button type="button" class="btn btn-sm btn-outline-primary" id="add-param"><i class="bi bi-plus-lg"></i> Parameter</button></div>
-<div class="table-responsive"><table class="tbl" id="ptbl"><thead><tr><th>Nama</th><th>Satuan</th><th>Tipe</th><th>Min L</th><th>Max L</th><th>Min P</th><th>Max P</th><th>Kritis ↓</th><th>Kritis ↑</th><th>Opsi (dipisah |)</th><th>Normal</th><th>Desimal</th></tr></thead><tbody>
-{% for p in params %}{% include "master/_param_row.html" %}{% endfor %}
-</tbody></table></div></div>
-<div class="d-flex gap-2 mt-3">{% if not ro %}<button class="btn btn-primary">Simpan</button>{% endif %}<a class="btn btn-outline-secondary" href="{{ url_for('master.tests') }}">Kembali</a></div>
+{% call m.page_head(t.nama if t else 'Pemeriksaan Baru', 'Parameter, nilai rujukan, nilai kritis, dan rumus turunan dipakai untuk flag otomatis saat input hasil') %}{% endcall %}
+<form method="post" class="flex flex-col gap-4">{{ m.csrf() }}
+<fieldset class="flex flex-col gap-4" {{ 'disabled' if g.user.role != 'admin' }}>
+  <section class="card"><div class="p-5 grid md:grid-cols-6 gap-4">
+    <label class="md:col-span-1"><span class="lbl">Kode</span><input class="input mt-1.5 font-mono" name="kode" required value="{{ t.kode if t else '' }}"></label>
+    <label class="md:col-span-3"><span class="lbl">Nama Pemeriksaan</span><input class="input mt-1.5" name="nama" required value="{{ t.nama if t else '' }}"></label>
+    <label class="md:col-span-2"><span class="lbl">Kategori</span><input class="input mt-1.5" name="kategori" required list="kat" value="{{ t.kategori if t else '' }}"><datalist id="kat"><option>Hematologi<option>Kimia Klinik<option>Urinalisis<option>Imunologi</datalist></label>
+    <label class="md:col-span-2"><span class="lbl">Jenis Sampel</span><input class="input mt-1.5" name="jenis_sampel" required value="{{ t.jenis_sampel if t else '' }}" placeholder="Serum / Darah EDTA / Urin"></label>
+    <label class="md:col-span-2"><span class="lbl">Tabung</span><input class="input mt-1.5" name="tabung" required value="{{ t.tabung if t else '' }}" placeholder="SST (Kuning) 5 mL"></label>
+    <div class="md:col-span-2 flex items-end"><label class="inline-flex items-center gap-2 font-body text-body-md"><input type="checkbox" name="aktif" class="rounded border-light-outline text-light-primary" {{ 'checked' if not t or t.aktif }}>Aktif</label></div>
+    <label class="md:col-span-2"><span class="lbl">Tarif Umum / Dasar (Rp)</span><input class="input mt-1.5 font-mono" type="number" min="0" step="500" name="tarif" required value="{{ t.tarif if t else 0 }}"></label>
+    <label class="md:col-span-2"><span class="lbl">Tarif BPJS (Rp)</span><input class="input mt-1.5 font-mono" type="number" min="0" step="500" name="tarif_bpjs" placeholder="kosong = sama dengan dasar" value="{{ t.tarif_bpjs if t and t.tarif_bpjs is not none else '' }}"></label>
+    <label class="md:col-span-2"><span class="lbl">Tarif Asuransi (Rp)</span><input class="input mt-1.5 font-mono" type="number" min="0" step="500" name="tarif_asuransi" placeholder="kosong = sama dengan dasar" value="{{ t.tarif_asuransi if t and t.tarif_asuransi is not none else '' }}"></label>
+  </div></section>
+  <section class="card overflow-hidden">
+    <div class="section-h flex items-center justify-between"><h2 class="font-title text-title-lg text-light-on-surface">Parameter &amp; Nilai Rujukan</h2>
+      <button type="button" id="add-param" class="btn btn-outline btn-sm">{{ m.ico('add', 16) }}Parameter</button></div>
+    <div class="overflow-x-auto"><table class="w-full text-left border-collapse" id="ptbl"><thead class="bg-light-surface-container-low"><tr>
+      <th class="th">Kode</th><th class="th">Nama</th><th class="th">Satuan</th><th class="th">Tipe</th><th class="th">Min L</th><th class="th">Max L</th><th class="th">Min P</th><th class="th">Max P</th><th class="th">Kritis ↓</th><th class="th">Kritis ↑</th><th class="th">Opsi (pisah |)</th><th class="th">Normal</th><th class="th">Desimal</th><th class="th">Rumus</th></tr></thead>
+      <tbody class="divide-y divide-light-outline-variant">{% for p in params %}{% include "master/_param_row.html" %}{% endfor %}</tbody></table></div>
+    <p class="px-5 py-3 border-t border-light-outline-variant font-body text-body-sm text-light-on-surface-variant">Rumus turunan memakai kode parameter, mis. <span class="font-mono">HB/HCT*100</span> untuk MCHC. Parameter yang sudah punya hasil tidak dapat dihapus.</p>
+  </section>
+  <div class="flex gap-2">{% if g.user.role == 'admin' %}<button class="btn btn-primary">{{ m.ico('save') }}Simpan</button>{% endif %}<a href="{{ url_for('master.tests') }}" class="btn btn-outline">Kembali</a></div>
 </fieldset></form>
-<template id="prow">{% set p = None %}{% include "master/_param_row.html" %}</template>
+<template id="prow">{% set p = none %}{% include "master/_param_row.html" %}</template>
 {% endblock %}
-{% block scripts %}<script>
-document.getElementById("add-param").addEventListener("click",function(){
-  document.querySelector("#ptbl tbody").appendChild(document.getElementById("prow").content.cloneNode(true));});
-</script>{% endblock %}
+{% block scripts %}<script>document.getElementById("add-param").addEventListener("click",function(){document.querySelector("#ptbl tbody").appendChild(document.getElementById("prow").content.cloneNode(true));});</script>{% endblock %}

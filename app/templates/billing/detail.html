@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% block title %}Tagihan {{ b.no_order }}{% endblock %}
+{% import "_macros.html" as m with context %}
+{% block content %}
+{% call m.page_head('Tagihan ' ~ b.no_order, b.pasien ~ ' (' ~ b.no_rm ~ ') • ' ~ b.penjamin) %}
+  {% if b.dibayar %}<a href="{{ url_for('billing.kuitansi', bid=b.id) }}" target="_blank" class="btn btn-outline">{{ m.ico('receipt') }}Cetak Kuitansi</a>{% endif %}
+  <a href="{{ url_for('billing.index') }}" class="btn btn-outline">Kembali</a>{% endcall %}
+{% set sisa = b.total - b.dibayar %}
+<div class="grid xl:grid-cols-12 gap-4 items-start">
+  <section class="xl:col-span-7 card overflow-hidden"><div class="section-h flex items-center justify-between"><h2 class="font-title text-title-lg">Rincian Tagihan</h2>{{ m.pay_chip(b.status) }}</div>
+    <table class="w-full text-left border-collapse"><thead class="bg-light-surface-container-low"><tr><th class="th">Kode</th><th class="th">Pemeriksaan</th><th class="th text-right">Tarif {{ b.penjamin }}</th></tr></thead>
+      <tbody class="divide-y divide-light-outline-variant">{% for i in items %}<tr><td class="td font-mono text-mono-md text-light-primary">{{ i.kode }}</td><td class="td font-body text-body-md">{{ i.nama }}</td><td class="td text-right font-mono tabular-nums">{{ i.tarif|rp }}</td></tr>{% endfor %}</tbody>
+      <tfoot class="border-t border-light-outline-variant font-body text-body-md">
+        <tr><td colspan="2" class="td text-light-on-surface-variant">Subtotal</td><td class="td text-right font-mono tabular-nums">{{ b.subtotal|rp }}</td></tr>
+        <tr><td colspan="2" class="td text-light-on-surface-variant">Diskon</td><td class="td text-right font-mono tabular-nums text-success">− {{ b.diskon|rp }}</td></tr>
+        <tr class="bg-light-surface-container-low"><td colspan="2" class="td font-label text-label-lg">Total Tagihan</td><td class="td text-right font-headline text-title-lg tabular-nums">{{ b.total|rp }}</td></tr>
+        <tr><td colspan="2" class="td text-light-on-surface-variant">Sudah dibayar</td><td class="td text-right font-mono tabular-nums text-success">{{ b.dibayar|rp }}</td></tr>
+        <tr><td colspan="2" class="td font-label text-label-lg">Sisa</td><td class="td text-right font-mono tabular-nums font-semibold {{ 'text-warning' if sisa }}">{{ sisa|rp }}</td></tr></tfoot></table>
+    {% if pays %}<div class="px-5 py-3 border-t border-light-outline-variant"><h3 class="font-label text-label-md text-light-on-surface-variant mb-2">Riwayat Pembayaran</h3>
+      <ul class="divide-y divide-light-outline-variant">{% for y in pays %}<li class="py-2 flex justify-between font-body text-body-sm"><span>{{ y.waktu|tgl }} {{ y.waktu|jam }} • {{ y.metode }}{% if y.catatan %} ({{ y.catatan }}){% endif %} • {{ y.kasir or '-' }}</span><span class="font-mono tabular-nums">{{ y.jumlah|rp }}</span></li>{% endfor %}</ul></div>{% endif %}
+  </section>
+  <div class="xl:col-span-5 flex flex-col gap-4">
+    {% if sisa > 0 %}<section class="card"><div class="section-h"><h2 class="font-title text-title-lg">Proses Pembayaran</h2></div>
+      <form method="post" action="{{ url_for('billing.bayar', bid=b.id) }}" class="p-5 flex flex-col gap-3">{{ m.csrf() }}
+        <label><span class="lbl">Nominal (Rp)</span><input class="input mt-1.5 font-mono" name="jumlah" inputmode="numeric" required value="{{ sisa }}"></label>
+        <label><span class="lbl">Metode Bayar</span><select class="input mt-1.5" name="metode">{% for x in METODE_BAYAR %}<option {{ 'selected' if x == default_m }}>{{ x }}</option>{% endfor %}</select></label>
+        <label><span class="lbl">Catatan (mis. DP, no. klaim)</span><input class="input mt-1.5" name="catatan" maxlength="80"></label>
+        <button class="btn btn-primary">{{ m.ico('payments') }}Catat Pembayaran</button>
+        <p class="font-body text-body-sm text-light-on-surface-variant">Nominal lebih kecil dari sisa dicatat sebagai pembayaran sebagian (DP).</p></form></section>
+    {% else %}<div class="flex items-center gap-2 px-4 py-3 rounded-md bg-success-container text-on-success-container">{{ m.ico('check_circle', 20) }}Tagihan sudah lunas.</div>{% endif %}
+    <section class="card"><div class="section-h"><h2 class="font-title text-title-md">Diskon</h2></div>
+      <form method="post" action="{{ url_for('billing.diskon', bid=b.id) }}" class="p-5 flex gap-2">{{ m.csrf() }}
+        <input class="input font-mono" name="diskon" inputmode="numeric" value="{{ b.diskon }}"><button class="btn btn-outline">Terapkan</button></form></section>
+  </div>
+</div>
+{% endblock %}

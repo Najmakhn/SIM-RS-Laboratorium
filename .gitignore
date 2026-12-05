@@ -5,9 +5,14 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# Database lokal (dibuat ulang otomatis / lewat init-db)
+# Database lokal & berkas pendamping (dibuat ulang otomatis / lewat init-db)
 instance/*.db
 instance/*.db-journal
+instance/*.verify-key
+instance/*.cadangan-*
 
-# Secret (dibahas di langkah berikutnya)
+# Secret
 .env
+
+# Node (hanya untuk membangun ulang CSS Tailwind)
+node_modules/

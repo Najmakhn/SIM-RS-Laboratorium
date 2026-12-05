@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% block title %}Pengguna & Akses{% endblock %}
+{% import "_macros.html" as m with context %}
+{% block content %}
+{% call m.page_head('Master Data, Pasien & Laporan', 'Pusat data pasien, katalog pemeriksaan, dokter pengirim, hak akses pengguna, serta laporan & mutu lab') %}{% endcall %}
+{% set mtab = 'users' %}{% include "master/_tabs.html" %}
+<div class="grid xl:grid-cols-12 gap-4 items-start">
+  <section class="xl:col-span-8 card overflow-hidden">
+    <div class="section-h"><h2 class="font-title text-title-lg text-light-on-surface">Manajemen Pengguna &amp; Hak Akses</h2>
+      <p class="font-body text-body-sm text-light-on-surface-variant">Pengaturan peran RBAC (Admin, Analis, Dokter, Kasir, Dokter Patologi Klinik) — {{ cnt.users }} pengguna aktif dengan pembatasan menu dan pencatatan audit log.</p></div>
+    <div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead class="bg-light-surface-container-low"><tr><th class="th">Username</th><th class="th">Nama</th><th class="th">Peran</th><th class="th">Password baru</th><th class="th">Aktif</th><th class="th">Login terakhir</th><th class="th"></th></tr></thead>
+      <tbody class="divide-y divide-light-outline-variant">{% for u in rows %}<tr>
+        <form method="post" action="{{ url_for('master.user_save') }}">{{ m.csrf() }}<input type="hidden" name="id" value="{{ u.id }}">
+          <td class="td font-mono text-mono-md">{{ u.username }}</td><td class="td"><input class="input input-sm min-w-[170px]" name="nama" value="{{ u.nama }}"></td>
+          <td class="td"><select class="input input-sm" name="role">{% for k, v in roles.items() %}<option value="{{ k }}" {{ 'selected' if u.role == k }}>{{ v }}</option>{% endfor %}</select></td>
+          <td class="td"><input class="input input-sm w-32" type="password" name="password" placeholder="(tidak diubah)" autocomplete="new-password"></td>
+          <td class="td"><input type="checkbox" name="aktif" class="rounded border-light-outline text-light-primary" {{ 'checked' if u.aktif }}></td>
+          <td class="td font-body text-body-sm text-light-on-surface-variant">{{ u.last_login or '—' }}</td>
+          <td class="td"><button class="btn btn-outline btn-sm">Simpan</button></td></form></tr>{% endfor %}</tbody></table></div>
+  </section>
+  <div class="xl:col-span-4 flex flex-col gap-4">
+    <section class="card"><div class="section-h"><h2 class="font-title text-title-lg">Tambah Pengguna</h2></div>
+      <form method="post" action="{{ url_for('master.user_save') }}" class="p-5 flex flex-col gap-3">{{ m.csrf() }}
+        <label><span class="lbl">Username</span><input class="input mt-1.5" name="username" required></label>
+        <label><span class="lbl">Nama Lengkap</span><input class="input mt-1.5" name="nama" required></label>
+        <label><span class="lbl">Peran</span><select class="input mt-1.5" name="role">{% for k, v in roles.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        <label><span class="lbl">Password (min. 6 karakter)</span><input class="input mt-1.5" type="password" name="password" required autocomplete="new-password"></label>
+        <button class="btn btn-primary">{{ m.ico('person_add') }}Tambah</button></form></section>
+    <section class="card"><div class="section-h"><h2 class="font-title text-title-md">Audit Log Terbaru</h2></div>
+      <ul class="divide-y divide-light-outline-variant">{% for a in log %}<li class="px-5 py-2.5 font-body text-body-sm"><span class="font-mono text-light-primary">{{ a.aksi }}</span> <span class="text-light-on-surface-variant">{{ a.detail }}</span>
+        <p class="text-light-outline">{{ a.username or 'sistem' }} • {{ a.waktu }}</p></li>{% endfor %}</ul></section>
+  </div>
+</div>
+{% endblock %}

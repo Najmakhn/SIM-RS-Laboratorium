@@ -1,6 +1,10 @@
-{% extends "base.html" %}{% block title %}Galat{% endblock %}
+{% extends "base.html" %}{% block title %}Galat {{ e.code }}{% endblock %}
 {% block content %}
-<div class="empty"><i class="bi bi-exclamation-triangle"></i>
-<h1 class="h4">{{ e.code }} — {{ e.name }}</h1><p>{{ e.description }}</p>
-<a class="btn btn-primary" href="{{ url_for('dashboard.index') }}">Kembali ke dashboard</a></div>
+{% import "_macros.html" as m with context %}
+<section class="card p-10 text-center max-w-xl mx-auto mt-10">
+  <span class="material-symbols-outlined text-[48px] text-critical">error</span>
+  <h1 class="font-headline text-headline-md text-light-on-surface mt-2">{{ e.code }} — {{ e.name }}</h1>
+  <p class="font-body text-body-md text-light-on-surface-variant mt-1">{{ e.description }}</p>
+  <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary mt-5">Kembali ke Dashboard</a>
+</section>
 {% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block title %}Input Hasil{% endblock %}
+{% import "_macros.html" as m with context %}
+{% block content %}
+{% call m.page_head('Input Hasil & Validasi 2-Tahap', 'Daftar kerja analisa: input hasil, validasi analis (tahap 1), dan validasi akhir dokter Sp.PK (tahap 2)') %}{% endcall %}
+<section class="card overflow-hidden">
+  <form method="get" class="p-4 border-b border-light-outline-variant bg-light-surface-container-low flex flex-wrap gap-2">
+    <input type="search" name="q" value="{{ q }}" placeholder="Cari pasien, no. order, atau antrian..." class="input max-w-sm">
+    <select name="status" class="input w-auto" onchange="this.form.submit()"><option value="">Semua (aktif + selesai)</option>
+      {% for k in ['sampel_diambil','diperiksa','validasi1','selesai'] %}<option value="{{ k }}" {{ 'selected' if st == k }}>{{ STATUS[k].label }}</option>{% endfor %}</select>
+    <button class="btn btn-primary">Cari</button></form>
+  {% if rows %}<div class="overflow-x-auto"><table class="w-full text-left border-collapse">
+    <thead class="bg-light-surface-container-low border-b border-light-outline-variant"><tr><th class="th">No. Order</th><th class="th">Pasien</th><th class="th">Pemeriksaan</th><th class="th">Antrian</th><th class="th">Status</th><th class="th">Aksi</th></tr></thead>
+    <tbody class="divide-y divide-light-outline-variant">{% for o in rows %}<tr class="hover:bg-light-surface-container-low">
+      <td class="td"><a class="link-mono" href="{{ url_for('results.form', oid=o.id) }}">{{ o.no_order }}</a><p class="font-body text-body-sm text-light-on-surface-variant">{{ o.tgl_order|tgl }} {{ o.tgl_order|jam }}</p></td>
+      <td class="td"><p class="font-body text-body-md">{{ o.pasien }}</p><p class="font-body text-body-sm text-light-on-surface-variant">{{ o.no_rm }} • {{ o.asal }}</p></td>
+      <td class="td font-body text-body-sm text-light-on-surface-variant">{{ o.tests }}</td>
+      <td class="td font-mono text-mono-md tabular-nums">{{ o.kode_antrian }}{{ m.prio_tag(o) }}</td><td class="td">{{ m.chip(o.status) }}</td>
+      <td class="td"><a class="btn btn-sm {{ 'btn-outline' if o.status == 'selesai' else 'btn-primary' }}" href="{{ url_for('results.form', oid=o.id) }}">
+        {{ 'Input Hasil' if o.status == 'sampel_diambil' else 'Validasi Hasil' if o.status in ('diperiksa','validasi1') else 'Lihat Hasil' }}</a></td></tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ m.empty('biotech', 'Tidak ada order pada tahap ini.') }}{% endif %}
+</section>
+{% endblock %}

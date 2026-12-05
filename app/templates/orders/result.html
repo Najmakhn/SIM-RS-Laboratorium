@@ -1,0 +1,106 @@
+{% extends "base.html" %}{% block title %}Hasil {{ o.no_order }}{% endblock %}
+{% import "_macros.html" as m with context %}
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <h1 class="font-headline text-headline-lg text-light-on-surface">Input Hasil &amp; Validasi 2-Tahap</h1>
+    <p class="font-body text-body-md text-light-on-surface-variant">Order <a href="{{ url_for('samples.form', oid=o.id) }}" class="font-mono text-light-primary hover:underline">{{ o.no_order }}</a> • {{ o.pasien }} (RM {{ o.no_rm }} • {{ 'Laki-laki' if pt.jenis_kelamin == 'L' else 'Perempuan' }}, {{ pt.tgl_lahir|umur }} th) • {{ o.asal }}{% if o.prioritas != 'rutin' %} {{ PRIORITAS[o.prioritas].label }}{% endif %} • {{ m.chip(o.status) }}</p>
+    {% if o.diagnosa %}<p class="font-body text-body-sm text-light-on-surface-variant">Diagnosa: {{ o.diagnosa }} • {{ o.persiapan }}</p>{% endif %}
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    {% if editable %}<button type="button" id="btn-alat" data-url="{{ url_for('results.alat', oid=o.id) }}" class="btn btn-outline">{{ m.ico('sync') }}<span>Tarik Hasil Alat (LIS)</span></button>{% endif %}
+    {% if o.status == 'selesai' %}<a href="{{ url_for('results.cetak', oid=o.id) }}" target="_blank" class="btn btn-outline">{{ m.ico('picture_as_pdf') }}<span>Cetak Hasil PDF Ber-Kop</span></a>
+    {% else %}<span class="btn btn-outline opacity-50 cursor-not-allowed" title="Tersedia setelah validasi akhir">{{ m.ico('picture_as_pdf') }}<span>Cetak Hasil PDF Ber-Kop</span></span>{% endif %}
+  </div>
+</div>
+
+<!-- Alur validasi 2 tahap -->
+<section class="grid grid-cols-1 md:grid-cols-4 gap-3" aria-label="Alur validasi">
+  {% for s in stages %}
+  {% set st = {'done': ('border-success bg-success-container/30', 'check_circle', 'text-success', 'text-light-on-surface'),
+               'active': ('border-light-primary bg-light-secondary-container/40', 'pending', 'text-light-primary', 'text-light-primary'),
+               'todo': ('border-light-outline-variant bg-light-surface-container-low', 'send' if loop.last else 'schedule', 'text-light-on-surface-variant', 'text-light-on-surface-variant')}[s.state] %}
+  <div class="p-3.5 rounded-md border {{ st[0] }} flex items-center gap-3">
+    <span class="material-symbols-outlined {{ st[2] }}">{{ st[1] }}</span>
+    <div><p class="font-label text-label-md {{ st[3] }}">{{ s.judul }}</p><p class="font-body text-body-sm text-light-on-surface-variant">{{ s.ket }}</p></div></div>{% endfor %}
+</section>
+
+{% if n_crit %}<div role="alert" class="flex items-start gap-3 px-4 py-3 rounded-md bg-critical-container text-on-critical-container border border-critical">
+  {{ m.ico('warning', 22) }}<div class="font-body text-body-md"><b>{{ n_crit }} nilai KRITIS (panic value)</b> terdeteksi. Wajib dilaporkan ke dokter pengirim
+  {% if o.kritis_lapor_ke %}— sudah dilaporkan ke <b>{{ o.kritis_lapor_ke }}</b> pukul {{ o.kritis_lapor_at|jam }} WIB.{% else %}sebelum validasi tahap 1.{% endif %}</div></div>{% endif %}
+
+<form id="hasil-form" method="post" action="{{ url_for('results.simpan', oid=o.id) }}" class="contents">
+  {{ m.csrf() }}
+  <section class="card overflow-hidden">
+    <div class="px-5 py-3.5 bg-light-surface-container-low border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-2">
+      <span class="font-title text-title-md text-light-on-surface">Hasil Parameter Pemeriksaan (Nilai Rujukan Dewasa {{ 'Laki-laki' if pt.jenis_kelamin == 'L' else 'Perempuan' }})</span>
+      <span class="font-body text-body-sm text-light-on-surface-variant">Versi Revisi: v1.{{ o.versi }} • {{ filled }}/{{ total }} parameter terisi</span></div>
+    <div class="overflow-x-auto"><table class="w-full text-left border-collapse">
+      <thead class="bg-light-surface-container-low border-b border-light-outline-variant"><tr>
+        <th class="th">Parameter</th><th class="th">Hasil</th><th class="th">Satuan</th><th class="th">Nilai Rujukan</th><th class="th">Flag</th><th class="th">Delta Check (Lalu)</th></tr></thead>
+      <tbody class="divide-y divide-light-outline-variant">
+      {% set ns = namespace(test=None) %}
+      {% for r in rows %}{% set p = r.p %}{% set res = r.res %}
+        {% if ns.test != r.test.id %}{% set ns.test = r.test.id %}
+        <tr class="bg-light-surface-container"><td colspan="6" class="px-4 py-2 font-label text-label-md text-light-primary">{{ r.test.kode }} • {{ r.test.nama }} <span class="text-light-on-surface-variant font-body">— {{ r.test.jenis_sampel }}</span></td></tr>{% endif %}
+        <tr id="row_{{ p.id }}" class="{{ 'bg-critical-container/25' if res and res.flag in ('HH','LL') }}">
+          <td class="td font-body text-body-md {{ 'font-label text-label-lg text-on-critical-container' if res and res.flag in ('HH','LL') else 'text-light-on-surface' }}">{{ p.nama }}
+            {% if p.rumus %}<span class="font-label text-label-sm text-light-primary">(Rumus Turunan)</span>{% endif %}</td>
+          <td class="td">
+            {% if p.tipe == 'pilihan' and editable %}
+              <select id="val_{{ p.id }}" name="nilai_{{ p.id }}" data-pid="{{ p.id }}" data-normal="{{ p.nilai_normal }}" class="input input-sm w-40"><option value="">–</option>
+                {% for op in p.pilihan.split('|') %}<option {{ 'selected' if res and res.nilai == op }}>{{ op }}</option>{% endfor %}</select>
+            {% elif editable or p.rumus %}
+              <input id="val_{{ p.id }}" name="nilai_{{ p.id }}" type="text" inputmode="decimal" autocomplete="off" {{ 'readonly' if p.rumus or not editable }}
+                value="{{ res.nilai if res else '' }}" data-pid="{{ p.id }}" data-test="{{ r.test.id }}" data-code="{{ p.kode }}" data-dec="{{ p.desimal }}"
+                data-lo="{{ r.lo if r.lo is not none else '' }}" data-hi="{{ r.hi if r.hi is not none else '' }}"
+                data-kmin="{{ p.krit_min if p.krit_min is not none else '' }}" data-kmax="{{ p.krit_max if p.krit_max is not none else '' }}"
+                data-prev="{{ r.prev if r.prev else '' }}" data-rumus="{{ p.rumus or '' }}"
+                class="w-24 px-2.5 py-1 rounded border border-light-outline-variant font-mono text-mono-md tabular-nums focus:outline-none focus:ring-2 focus:ring-light-primary {{ 'bg-light-surface-container' if p.rumus else 'bg-light-surface-container-lowest' }} {{ 'border-critical text-critical' if res and res.flag in ('HH','LL') }}">
+              <input type="hidden" id="alat_{{ p.id }}" name="alat_{{ p.id }}" value="{{ '1' if res and res.sumber == 'alat' }}">
+            {% else %}<span class="font-mono text-mono-md tabular-nums {{ 'text-critical font-semibold' if res and res.flag in ('HH','LL') else 'text-light-on-surface' }}">{{ res.nilai if res else '–' }}</span>{% endif %}
+          </td>
+          <td class="td font-body text-body-sm text-light-on-surface-variant">{{ p.satuan }}</td>
+          <td class="td font-mono text-mono-sm text-light-on-surface-variant tabular-nums">{{ r.ref }}</td>
+          <td class="td" id="flag_{{ p.id }}">{% if res %}{{ m.flag_chip(res.flag) }}{% if res.sumber == 'alat' %}<span class="ml-1 font-label text-label-sm text-info">alat</span>{% endif %}{% endif %}</td>
+          <td class="td font-mono text-mono-sm tabular-nums {{ 'text-critical' if res and res.flag in ('HH','LL') else 'text-light-on-surface-variant' }}" id="delta_{{ p.id }}">
+            {% if r.prev %}{{ r.prev }}{% if r.delta is not none %} ({{ '%+.1f'|format(r.delta) }}%){% endif %}{% else %}–{% endif %}</td>
+        </tr>{% endfor %}
+      </tbody></table></div>
+  </section>
+</form>
+
+  <section class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-md">
+    <div class="lg:col-span-2 card p-5 flex flex-col gap-3">
+      <label class="flex flex-col gap-1.5"><span class="lbl">Catatan Analis &amp; Dokter Patologi Klinik</span>
+        <textarea name="catatan" form="hasil-form" rows="4" {{ 'readonly' if not editable }} class="input bg-light-surface-container-low" placeholder="Mis. sampel tidak hemolisis, nilai kritis sudah dikonfirmasi ulang...">{{ o.catatan_hasil or '' }}</textarea></label>
+      {% if editable %}<div class="flex flex-wrap gap-2"><button form="hasil-form" class="btn btn-outline">{{ m.ico('save') }}Simpan Hasil</button>
+        <span class="font-body text-body-sm text-light-on-surface-variant self-center">Flag dihitung otomatis dari nilai rujukan menurut jenis kelamin; parameter turunan dihitung dari rumus.</span></div>{% endif %}
+    </div>
+    <div class="card p-5 flex flex-col justify-between gap-4">
+      <div class="flex items-start gap-3">
+        <div class="w-12 h-12 rounded border border-light-outline-variant bg-light-surface-container-low flex items-center justify-center shrink-0">{{ m.ico('qr_code_2', 28, 'text-light-primary') }}</div>
+        <div><p class="font-label text-label-md text-light-on-surface">Tanda Tangan Digital &amp; Jejak Validasi</p>
+          <p class="font-body text-body-sm text-light-on-surface-variant">{{ validator2 or (sp.nama if sp else 'dokter Sp.PK') }} • QR Verifikasi Dokumen</p>
+          {% if validator1 %}<p class="font-body text-body-sm text-light-on-surface-variant">Tahap 1: {{ validator1 }}</p>{% endif %}</div></div>
+
+      {% if can_v1 %}
+      <form method="post" action="{{ url_for('results.validasi1', oid=o.id) }}" class="flex flex-col gap-2">{{ m.csrf() }}
+        {% if n_crit %}<label class="flex flex-col gap-1"><span class="lbl">Dilaporkan ke (nilai kritis)</span><input class="input input-sm" name="lapor_ke" required placeholder="Mis. dr. jaga IGD" value="{{ o.kritis_lapor_ke or '' }}"></label>
+        <label class="flex items-start gap-2 font-body text-body-sm"><input type="checkbox" name="kritis_ok" value="1" required class="mt-0.5 rounded border-light-outline text-light-primary"> Nilai kritis telah dikonfirmasi ulang &amp; dilaporkan ke dokter.</label>{% endif %}
+        <button class="btn btn-primary py-2.5 text-label-lg">{{ m.ico('fact_check') }}Validasi Tahap 1 (Analis)</button></form>
+      {% elif can_v2 %}
+      <form method="post" action="{{ url_for('results.validasi2', oid=o.id) }}" data-confirm="Validasi akhir dan kirim hasil ke dokter pengirim? Hasil akan terkunci.">{{ m.csrf() }}
+        <button class="btn btn-primary w-full py-2.5 text-label-lg">{{ m.ico('verified') }}Validasi Akhir (Sp.PK) &amp; Kirim</button></form>
+      <form method="post" action="{{ url_for('results.revisi', oid=o.id) }}" class="flex gap-2">{{ m.csrf() }}
+        <input class="input input-sm" name="alasan" placeholder="Alasan revisi (opsional)"><button class="btn btn-outline btn-sm whitespace-nowrap">Kembalikan ke Analis</button></form>
+      {% elif o.status == 'selesai' %}
+      <div class="flex items-center gap-2 px-3 py-2 rounded bg-success-container text-on-success-container font-body text-body-sm">{{ m.ico('verified', 18) }}Divalidasi {{ o.waktu_validasi2|tgl }} {{ o.waktu_validasi2|jam }} • terkirim ke {{ o.dokter }}</div>
+      {% elif o.status == 'sampel_diambil' %}<p class="font-body text-body-sm text-light-on-surface-variant">Simpan hasil terlebih dahulu untuk membuka validasi tahap 1.</p>
+      {% elif o.status == 'diperiksa' %}<p class="font-body text-body-sm text-light-on-surface-variant">Menunggu validasi tahap 1 oleh analis.</p>
+      {% else %}<p class="font-body text-body-sm text-light-on-surface-variant">Menunggu validasi akhir dokter Sp.PK.</p>{% endif %}
+    </div>
+  </section>
+
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/result.js') }}"></script>{% endblock %}

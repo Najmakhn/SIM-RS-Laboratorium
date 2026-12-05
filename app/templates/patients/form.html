@@ -1,16 +1,16 @@
-{% extends "base.html" %}{% block title %}{{ 'Pasien baru' if mode == 'baru' else 'Ubah pasien' }}{% endblock %}
+{% extends "base.html" %}{% block title %}{{ 'Tambah Pasien' if mode == 'baru' else 'Ubah Pasien' }}{% endblock %}
+{% import "_macros.html" as m with context %}
 {% block content %}
-<div class="pagehead"><div><h1>{{ 'Pendaftaran pasien baru' if mode == 'baru' else 'Ubah data pasien' }}</h1>
-  <p>No. RM: <b class="mono">{{ no_rm }}</b>{% if mode == 'baru' %} (dibuat otomatis){% endif %}</p></div></div>
-<form method="post" class="card" style="max-width:760px"><div class="card-b row g-3">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <div class="col-md-8"><label class="form-label">Nama lengkap</label><input class="form-control" name="nama" required value="{{ p.get('nama','') }}"></div>
-  <div class="col-md-4"><label class="form-label">Jenis kelamin</label><select class="form-select" name="jenis_kelamin" required>
-    <option value="">Pilih…</option><option value="L" {{ 'selected' if p.get('jenis_kelamin') == 'L' }}>Laki-laki</option><option value="P" {{ 'selected' if p.get('jenis_kelamin') == 'P' }}>Perempuan</option></select></div>
-  <div class="col-md-4"><label class="form-label">Tanggal lahir</label><input class="form-control" type="date" name="tgl_lahir" required value="{{ p.get('tgl_lahir','') }}"></div>
-  <div class="col-md-8"><label class="form-label">No. HP</label><input class="form-control" name="no_hp" value="{{ p.get('no_hp','') or '' }}"></div>
-  <div class="col-12"><label class="form-label">Alamat</label><input class="form-control" name="alamat" value="{{ p.get('alamat','') or '' }}"></div>
-  <div class="col-12 d-flex gap-2"><button class="btn btn-primary">Simpan</button>
-    <a class="btn btn-outline-secondary" href="{{ url_for('patients.index') }}">Batal</a></div>
+{% call m.page_head('Tambah Pasien' if mode == 'baru' else 'Ubah Data Pasien', 'No. RM ' ~ no_rm ~ (' dibuat otomatis; NIK diperiksa agar tidak duplikat' if mode == 'baru' else '')) %}{% endcall %}
+<form method="post" class="card max-w-3xl"><div class="p-5 grid md:grid-cols-2 gap-4">{{ m.csrf() }}
+  <label class="md:col-span-2"><span class="lbl">Nama Lengkap</span><input class="input mt-1.5" name="nama" required value="{{ p.get('nama','') }}"></label>
+  <label><span class="lbl">NIK (16 digit)</span><input class="input mt-1.5 font-mono" name="nik" required maxlength="16" pattern="\d{16}" inputmode="numeric" value="{{ p.get('nik','') or '' }}"></label>
+  <label><span class="lbl">Penjamin</span><select class="input mt-1.5" name="penjamin">{% for k in PENJAMIN %}<option value="{{ k }}" {{ 'selected' if p.get('penjamin') == k }}>{{ S.PENJAMIN_LABEL[k] }}</option>{% endfor %}</select></label>
+  <label><span class="lbl">Jenis Kelamin</span><select class="input mt-1.5" name="jenis_kelamin" required><option value="">Pilih...</option>
+    <option value="L" {{ 'selected' if p.get('jenis_kelamin') == 'L' }}>Laki-laki</option><option value="P" {{ 'selected' if p.get('jenis_kelamin') == 'P' }}>Perempuan</option></select></label>
+  <label><span class="lbl">Tanggal Lahir</span><input class="input mt-1.5" type="date" name="tgl_lahir" required value="{{ p.get('tgl_lahir','') }}"></label>
+  <label><span class="lbl">No. HP</span><input class="input mt-1.5" name="no_hp" value="{{ p.get('no_hp','') or '' }}"></label>
+  <label><span class="lbl">Alamat</span><input class="input mt-1.5" name="alamat" value="{{ p.get('alamat','') or '' }}"></label>
+  <div class="md:col-span-2 flex gap-2"><button class="btn btn-primary">{{ m.ico('save') }}Simpan</button><a href="{{ url_for('patients.index') }}" class="btn btn-outline">Batal</a></div>
 </div></form>
 {% endblock %}

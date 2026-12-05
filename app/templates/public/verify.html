@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verifikasi Dokumen — SIMRS Lab</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}"></head>
+<body class="bg-light-background text-light-on-background font-body min-h-screen antialiased flex items-center justify-center p-6">
+<section class="card max-w-md w-full p-8 text-center">
+  {% if ok %}<span class="material-symbols-outlined text-[56px] text-success">verified</span>
+  <h1 class="font-headline text-headline-md mt-2">Dokumen Valid</h1>
+  <p class="font-body text-body-md text-light-on-surface-variant mt-1">Hasil laboratorium ini asli dan telah divalidasi oleh dokter Sp.PK.</p>
+  <dl class="text-left mt-5 grid grid-cols-[110px_1fr] gap-y-1.5 font-body text-body-md">
+    <dt class="text-light-on-surface-variant">No. Order</dt><dd class="font-mono">{{ o.no_order }}</dd>
+    <dt class="text-light-on-surface-variant">Pasien</dt><dd>{{ o.pasien.split()[0] }} {{ o.pasien.split()[1][0] ~ '.' if o.pasien.split()|length > 1 }}</dd>
+    <dt class="text-light-on-surface-variant">Divalidasi</dt><dd>{{ o.waktu_validasi2 }} WIB</dd>
+    <dt class="text-light-on-surface-variant">Instansi</dt><dd>{{ HOSPITAL }}</dd></dl>
+  {% else %}<span class="material-symbols-outlined text-[56px] text-critical">gpp_bad</span>
+  <h1 class="font-headline text-headline-md mt-2">Dokumen Tidak Valid</h1>
+  <p class="font-body text-body-md text-light-on-surface-variant mt-1">Tanda tangan digital tidak cocok atau hasil belum divalidasi. Hubungi laboratorium.</p>{% endif %}
+</section></body></html>
