@@ -188,6 +188,13 @@ def validasi1(oid):
     return redirect(url_for("results.form", oid=oid))
 
 
+def _validasi_akhir(db, o, catatan=None):
+    db.execute("""UPDATE lab_order SET status='selesai', validator2_id=?, waktu_validasi2=?,
+                  catatan_hasil=COALESCE(?, catatan_hasil) WHERE id=?""", (g.user["id"], now_str(), catatan, o["id"]))
+    log_status(db, o["id"], "selesai", g.user["id"], f"Validasi akhir Sp.PK, hasil terkirim ke {o['dokter']}")
+    audit(db, g.user["id"], "validasi2", o["no_order"])
+
+
 @bp.route("/orders/<int:oid>/hasil/validasi2", methods=["POST"])
 @roles_required("admin", "patologi")
 def validasi2(oid):
@@ -196,11 +203,7 @@ def validasi2(oid):
         flash("Hasil belum melalui validasi tahap 1.", "warning")
         return redirect(url_for("results.form", oid=oid))
     db = get_db()
-    db.execute("""UPDATE lab_order SET status='selesai', validator2_id=?, waktu_validasi2=?,
-                  catatan_hasil=COALESCE(?, catatan_hasil) WHERE id=?""",
-               (g.user["id"], now_str(), request.form.get("catatan", "").strip() or None, oid))
-    log_status(db, oid, "selesai", g.user["id"], f"Validasi akhir Sp.PK, hasil terkirim ke {o['dokter']}")
-    audit(db, g.user["id"], "validasi2", o["no_order"])
+    _validasi_akhir(db, o, request.form.get("catatan", "").strip() or None)
     db.commit()
     flash(f"Hasil divalidasi akhir dan dikirim ke {o['dokter']}.", "success")
     return redirect(url_for("results.form", oid=oid))
@@ -219,6 +222,126 @@ def revisi(oid):
     return redirect(url_for("results.form", oid=oid))
 
 
+# ---------------------------------------------------------------------------
+# Pelaporan hasil resmi ber-kop RS
+# ---------------------------------------------------------------------------
+LAPORAN_TEKS = ["dpjp", "pemeriksa", "petugas", "analis", "konsultan", "asisten", "tgl_periksa", "tgl_hasil", "no_spesimen",
+                "jenis_spesimen", "jumlah_spesimen", "diagnosa", "faktor_risiko", "makroskopik", "proses",
+                "kesimpulan1", "kesimpulan2", "kesimpulan3", "email_kirim"]
+
+
+def _nama(uid):
+    r = query("SELECT nama FROM user WHERE id=?", (uid,), one=True) if uid else None
+    return r["nama"] if r else None
+
+
+def _dmy_slash(v):
+    return f"{v[8:10]}/{v[5:7]}/{v[0:4]}" if v else "-"
+
+
+def _kesimpulan(o, groups):
+    """Kesimpulan otomatis dari flag hasil (bisa diedit). Hanya menyebut fakta dari data, bukan diagnosis."""
+    krit, abn = [], []
+    for gr in groups:
+        for r in gr["rows"]:
+            res, p = r["res"], r["p"]
+            if not res or res["flag"] == "N":
+                continue
+            arah = {"H": "di atas", "HH": "di atas", "L": "di bawah", "LL": "di bawah"}.get(res["flag"])
+            teks = f"{p['nama']} {res['nilai']} {p['satuan'] or ''}".strip()
+            teks += f" ({arah} nilai rujukan)" if arah else " (abnormal)"
+            (krit if res["flag"] in ("HH", "LL") else abn).append(teks)
+    out = []
+    if krit:
+        out.append("Nilai kritis: " + "; ".join(krit) + ".")
+    if abn:
+        out.append("Di luar nilai rujukan: " + "; ".join(abn[:4]) + (" dan lainnya." if len(abn) > 4 else "."))
+    if not krit and not abn:
+        out.append("Seluruh parameter yang diperiksa dalam batas nilai rujukan.")
+    if o["kritis_lapor_at"]:
+        out.append(f"Nilai kritis telah dilaporkan kepada {o['kritis_lapor_ke']} pukul {o['kritis_lapor_at'][11:16]} WIB.")
+    return (out + ["", "", ""])[:3]
+
+
+def laporan_data(o, groups):
+    """Isian laporan: baris tersimpan (jika ada) di atas nilai bawaan yang diturunkan dari order."""
+    sp = query("SELECT nama FROM user WHERE role='patologi' AND aktif=1 ORDER BY id LIMIT 1", one=True)
+    specs = query("SELECT * FROM specimen WHERE order_id=? ORDER BY kode", (o["id"],))
+    dpjp = _nama(o["validator2_id"]) or (sp["nama"] if sp else "-")
+    jenis = ", ".join(dict.fromkeys(s["jenis_sampel"] for s in specs)) or "-"
+    kons = _kesimpulan(o, groups)
+    d = {"dpjp": dpjp, "pemeriksa": dpjp, "petugas": _nama(o["petugas_hasil"]) or "-", "analis": _nama(o["validator1_id"]) or "-",
+         "konsultan": "-", "asisten": "-", "tgl_periksa": _dmy_slash(o["waktu_hasil"] or o["tgl_order"]),
+         "tgl_hasil": _dmy_slash(o["waktu_validasi2"] or now_str()),
+         "no_spesimen": ", ".join(s["kode"] for s in specs[:2]) + (" dst." if len(specs) > 2 else "") if specs else "-",
+         "jenis_spesimen": jenis,
+         "jumlah_spesimen": (f"{len(specs)} tabung (" + ", ".join((s["tabung"] if "mL" in s["tabung"] or not s["volume_ml"] else f"{s['tabung']} {s['volume_ml']:g} mL") for s in specs) + ")") if specs else "-",
+         "diagnosa": o["diagnosa"] or "-", "faktor_risiko": o["catatan_klinis"] or "-",
+         "makroskopik": f"Spesimen {jenis} diterima dan lolos verifikasi identitas pasien serta kriteria penerimaan sampel." if specs else "-",
+         "proses": "Pemeriksaan: " + (o["tests"] or "-") + ". Parameter turunan dihitung otomatis dengan rumus.",
+         "kesimpulan1": kons[0], "kesimpulan2": kons[1], "kesimpulan3": kons[2], "email_kirim": "",
+         "kirim_rm": 1, "kirim_satusehat": 1, "kirim_pasien": 0, "status": "draf", "dikirim_at": None, "dikirim_oleh": None}
+    row = query("SELECT * FROM laporan WHERE order_id=?", (o["id"],), one=True)
+    if row:
+        d.update({k: row[k] for k in d if k in row.keys() and (row[k] is not None or k in ("dikirim_at", "dikirim_oleh"))})
+    return d
+
+
+def _groups(oid):
+    res = {r["parameter_id"]: r for r in query("SELECT * FROM order_result WHERE order_id=?", (oid,))}
+    return [{"test": g_["test"], "rows": [{"p": p, "res": res.get(p["id"])} for p in g_["params"]]} for g_ in order_params(oid)]
+
+
+def _sig(o):
+    return sign_order(current_app.config["VERIFY_KEY"], o["no_order"], o["waktu_validasi2"]) if o["waktu_validasi2"] else None
+
+
+@bp.route("/orders/<int:oid>/laporan", methods=["GET", "POST"])
+@roles_required("admin", "analis", "dokter", "patologi")
+def laporan(oid):
+    o = get_order(oid)
+    if o["status"] not in ("validasi1", "selesai"):
+        flash("Pelaporan resmi tersedia setelah validasi tahap 1 (analis).", "warning")
+        return redirect(url_for("results.form", oid=oid))
+    pt = query("SELECT * FROM patient WHERE id=?", (o["patient_id"],), one=True)
+    groups = _groups(oid)
+    L = laporan_data(o, groups)
+    role = g.user["role"]
+    terkirim = L["status"] == "terkirim"
+    can_edit = role in ("admin", "analis", "patologi") and not terkirim
+    can_kirim = role in ("admin", "patologi") and not terkirim
+    if request.method == "POST":
+        if not can_edit:
+            abort(403)
+        f, db = request.form, get_db()
+        vals = {k: (f.get(k, "").strip()[:500] or "-") if k != "email_kirim" else f.get(k, "").strip()[:120] for k in LAPORAN_TEKS}
+        chk = {k: 1 if f.get(k) else 0 for k in ("kirim_rm", "kirim_satusehat", "kirim_pasien")}
+        kirim = f.get("aksi") == "kirim"
+        if kirim and not can_kirim:
+            abort(403)
+        if kirim and chk["kirim_pasien"] and "@" not in vals["email_kirim"]:
+            flash("Isi alamat email yang valid untuk mengirim salinan ke pasien.", "danger")
+            return redirect(url_for("results.laporan", oid=oid))
+        cols = LAPORAN_TEKS + list(chk)
+        data = {**vals, **chk, "updated_at": now_str(), "updated_by": g.user["id"]}
+        db.execute(f"""INSERT INTO laporan(order_id,{','.join(data)}) VALUES (?,{','.join('?' * len(data))})
+                       ON CONFLICT(order_id) DO UPDATE SET {','.join(f'{k}=excluded.{k}' for k in data)}""", (oid, *data.values()))
+        if kirim:
+            if o["status"] == "validasi1":
+                _validasi_akhir(db, o, None)
+            saluran = [n for k, n in (("kirim_rm", "RME"), ("kirim_satusehat", "SATUSEHAT"), ("kirim_pasien", "pasien")) if chk[k]]
+            db.execute("UPDATE laporan SET status='terkirim', dikirim_at=?, dikirim_oleh=? WHERE order_id=?", (now_str(), g.user["id"], oid))
+            audit(db, g.user["id"], "laporan_kirim", f"{o['no_order']} -> {', '.join(saluran) or '-'}")
+            flash("Laporan resmi divalidasi akhir dan dikirim (" + (", ".join(saluran) or "tanpa kanal") + ").", "success")
+        else:
+            audit(db, g.user["id"], "laporan_draf", o["no_order"])
+            flash("Draf laporan tersimpan.", "success")
+        db.commit()
+        return redirect(url_for("results.laporan", oid=oid))
+    return render_template("orders/laporan.html", o=o, pt=pt, groups=groups, L=L, sig=_sig(o), terkirim=terkirim,
+                           can_edit=can_edit, can_kirim=can_kirim, kop=False)
+
+
 @bp.route("/orders/<int:oid>/cetak")
 def cetak(oid):
     o = get_order(oid)
@@ -226,9 +349,5 @@ def cetak(oid):
         flash("Hasil hanya dapat dicetak setelah validasi akhir (Sp.PK).", "warning")
         return redirect(url_for("results.form", oid=oid))
     pt = query("SELECT * FROM patient WHERE id=?", (o["patient_id"],), one=True)
-    res = {r["parameter_id"]: r for r in query("SELECT * FROM order_result WHERE order_id=?", (oid,))}
-    groups = [{"test": g_["test"], "rows": [{"p": p, "res": res.get(p["id"])} for p in g_["params"]]} for g_ in order_params(oid)]
-    nm = lambda uid: (query("SELECT nama FROM user WHERE id=?", (uid,), one=True) or {"nama": "-"})["nama"]
-    sig = sign_order(current_app.config["VERIFY_KEY"], o["no_order"], o["waktu_validasi2"])
-    return render_template("orders/cetak.html", o=o, pt=pt, groups=groups, analis=nm(o["validator1_id"]),
-                           patologi=nm(o["validator2_id"]), sig=sig)
+    groups = _groups(oid)
+    return render_template("orders/cetak.html", o=o, pt=pt, groups=groups, L=laporan_data(o, groups), sig=_sig(o))

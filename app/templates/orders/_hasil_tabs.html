@@ -1,0 +1,5 @@
+<div class="no-print flex flex-wrap gap-2" role="tablist" aria-label="Mode hasil">
+  <a href="{{ url_for('results.form', oid=o.id) }}" class="{{ 'tab-on' if tab_aktif == 'hasil' else 'tab' }}">Input &amp; Validasi 2-Tahap</a>
+  {% if o.status in ('validasi1','selesai') %}<a href="{{ url_for('results.laporan', oid=o.id) }}" class="{{ 'tab-on' if tab_aktif == 'laporan' else 'tab' }}">Pelaporan Hasil Resmi (Kop RS)</a>
+  {% else %}<span class="tab opacity-50 cursor-not-allowed" title="Tersedia setelah validasi tahap 1">Pelaporan Hasil Resmi (Kop RS)</span>{% endif %}
+</div>

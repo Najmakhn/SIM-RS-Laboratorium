@@ -136,7 +136,7 @@ def create_app(test_config=None):
         return {"master_counts": master_counts,
             "csrf_token": csrf_token, "can": can, "S": S, "STATUS": S.STATUS, "PRIORITAS": S.PRIORITAS,
             "ASAL": S.ASAL, "METODE_BAYAR": S.METODE_BAYAR, "PENJAMIN": S.PENJAMIN, "FLAG_UI": S.FLAG_UI,
-            "ROLE_LABEL": S.ROLE_LABEL, "HOSPITAL": S.HOSPITAL, "ref_range": S.ref_range, "n_kritis": n_kritis,
+            "ROLE_LABEL": S.ROLE_LABEL, "HOSPITAL": S.HOSPITAL, "HOSPITAL_ALAMAT": S.HOSPITAL_ALAMAT, "HOSPITAL_KOTA": S.HOSPITAL_KOTA, "FLAG_KET": S.FLAG_KET, "ref_range": S.ref_range, "n_kritis": n_kritis,
             "tgl_footer": f"{now.day} {S.BULAN[now.month - 1]} {now.year} • Shift {S.shift_name()}",
         }
 

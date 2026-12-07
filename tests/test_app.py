@@ -57,7 +57,7 @@ def test_semua_halaman_terbuka():
     for u in ["/", "/orders/", "/orders/?status=menunggu&q=Rina", "/orders/baru", "/samples/", "/results/", "/patients/", "/patients/?q=3273",
               "/patients/baru", "/patients/1", "/master/tests", "/master/tests/1", "/master/tests/baru", "/master/doctors", "/master/users",
               "/billing/", "/billing/?periode=semua&status=lunas", "/billing/1", "/reports/", "/reports/?periode=7hari", "/reports/export.xlsx",
-              "/search?q=Budi", "/antrian", "/api/queue", "/api/patients?q=a"]:
+              "/search?q=Budi", "/orders/1/laporan", "/antrian", "/api/queue", "/api/patients?q=a"]:
         assert c.get(u).status_code == 200, u
     assert c.get("/orders/999/hasil").status_code == 404
 
@@ -146,7 +146,7 @@ def test_alur_lengkap_order_sampai_validasi_2_tahap():
     c.post(f"/orders/{oid}/hasil/validasi2", data={"csrf_token": t})
     assert status(app, oid) == "selesai"
     html = c.get(f"/orders/{oid}/cetak").get_data(as_text=True)
-    assert "HASIL PEMERIKSAAN LABORATORIUM" in html
+    assert "LAPORAN HASIL PEMERIKSAAN" in html
     sig = re.search(r"/verify/([^/]+)/([0-9a-f]{16})", html)
     assert sig and "Dokumen Valid" in c.get(sig.group(0)).get_data(as_text=True)
     assert "Dokumen Tidak Valid" in c.get(f"/verify/{sig.group(1)}/{'0' * 16}").get_data(as_text=True)
@@ -358,6 +358,56 @@ def test_import_master_menolak_csv_tidak_valid():
         import_master(conn, folder / "rusak.csv")
 
 
+def test_aplikasi_jalan_di_clone_baru_tanpa_folder_instance(monkeypatch):
+    """Clone baru dari GitHub tidak punya folder instance/ (di-.gitignore): aplikasi harus membuatnya sendiri."""
+    folder = Path(tempfile.mkdtemp()) / "belum" / "ada" / "instance"
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+    app = create_app({"DATABASE": str(folder / "simrs_lab.db"), "TESTING": True})
+    assert (folder / "simrs_lab.db").exists() and (folder / "simrs_lab.verify-key").exists()
+    assert app.test_client().get("/login").status_code == 200
+
+
 if __name__ == "__main__":
     import pytest
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+def test_pelaporan_resmi_draf_kirim_dan_cetak():
+    app, c = make("patologi")
+    with app.app_context():
+        o = order_today(app, "S-01")                     # validasi1: siap divalidasi akhir
+    oid = o["id"]
+    assert c.get(f"/orders/{oid}/cetak").status_code == 302          # belum selesai -> tidak bisa cetak
+    html = c.get(f"/orders/{oid}/laporan").get_data(as_text=True)
+    assert "Pelaporan Hasil Resmi" in html and "UNIT INSTALASI LABORATORIUM" in html and "BELUM DIVALIDASI AKHIR" in html
+    assert "Nilai kritis" in html                                      # kesimpulan otomatis dari flag HH
+    t = tok(c, f"/orders/{oid}/laporan")
+    r = c.post(f"/orders/{oid}/laporan", data={"csrf_token": t, "aksi": "draf", "dpjp": "dr. Uji, Sp.PK", "kesimpulan1": "Kesimpulan uji",
+                                               "kirim_rm": "1"})
+    assert r.status_code == 302 and status(app, oid) == "validasi1"
+    assert "dr. Uji, Sp.PK" in c.get(f"/orders/{oid}/laporan").get_data(as_text=True)
+    # kirim ke pasien tanpa email valid ditolak
+    c.post(f"/orders/{oid}/laporan", data={"csrf_token": t, "aksi": "kirim", "kirim_pasien": "1", "email_kirim": "salah"})
+    assert status(app, oid) == "validasi1"
+    c.post(f"/orders/{oid}/laporan", data={"csrf_token": t, "aksi": "kirim", "dpjp": "dr. Uji, Sp.PK", "kirim_rm": "1", "kirim_satusehat": "1"})
+    assert status(app, oid) == "selesai"
+    with app.app_context():
+        assert query("SELECT status FROM laporan WHERE order_id=?", (oid,), one=True)["status"] == "terkirim"
+        assert query("SELECT COUNT(*) c FROM audit_log WHERE aksi='laporan_kirim'", one=True)["c"] == 1
+    # terkirim -> dikunci; cetak memakai isian laporan + QR verifikasi
+    assert c.post(f"/orders/{oid}/laporan", data={"csrf_token": t, "aksi": "draf"}).status_code == 403
+    cetak = c.get(f"/orders/{oid}/cetak").get_data(as_text=True)
+    assert "dr. Uji, Sp.PK" in cetak and "data-qr=" in cetak and "TTE-VERIFIED" in cetak
+
+
+def test_pelaporan_resmi_hak_akses():
+    app, c = make("kasir")
+    with app.app_context():
+        oid = order_today(app, "S-01")["id"]
+    assert c.get(f"/orders/{oid}/laporan").status_code == 403
+    app, c = make("analis")
+    with app.app_context():
+        oid = order_today(app, "S-01")["id"]
+    t = tok(c, f"/orders/{oid}/laporan")
+    assert c.post(f"/orders/{oid}/laporan", data={"csrf_token": t, "aksi": "kirim"}).status_code == 403   # analis tidak boleh mengirim
+    assert c.post(f"/orders/{oid}/laporan", data={"csrf_token": t, "aksi": "draf", "dpjp": "X"}).status_code == 302
