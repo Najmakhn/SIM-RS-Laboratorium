@@ -22,6 +22,7 @@ header + dock menu setengah lingkaran, dashboard, antrian bersuara, sampel per t
 | 4. Label | Barcode Code128 + QR per tabung (`SMP-20261205-004-A`), cetak label; scan barcode di kolom pencarian |
 | 5. Hasil | Nilai rujukan per jenis kelamin, **flag otomatis** H/L/KRITIS, **parameter turunan** (MCV, MCH, MCHC dari rumus), **delta check** vs kunjungan lalu, tombol *Tarik Hasil Alat (LIS)* (simulasi) |
 | 6. Validasi | **Tahap 1 Analis** (nilai kritis wajib dilaporkan) → **Tahap 2 dokter Sp.PK** → terkirim ke dokter; hasil terkunci; cetak hasil ber-kop dengan **QR verifikasi keaslian** |
+| 7. Pelaporan resmi | Halaman **Pelaporan Hasil Resmi (Kop RS)**: editor tim pemeriksa, spesimen, kesimpulan (draf otomatis dari flag), **pratinjau langsung** lembar ber-kop, simpan draf, *Validasi Akhir & Kirim* (dicatat di audit log; integrasi RME/SATUSEHAT masih simulasi). Cetak memakai lembar yang sama |
 
 Tambahan: billing (diskon, bayar sebagian/DP, kuitansi), laporan (TAT, pendapatan, sampel ditolak, nilai kritis, ekspor **Excel**, cetak PDF), inventaris reagen, **QC Levey-Jennings** (aturan Westgard), master data (pemeriksaan + parameter + rumus, dokter, pasien dengan deteksi NIK ganda), **pengguna & hak akses (RBAC 5 peran)** dan audit log.
 

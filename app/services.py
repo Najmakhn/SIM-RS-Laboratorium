@@ -48,6 +48,8 @@ MENU_ROLES = {
     "master": {"admin", "analis", "dokter", "kasir", "patologi"},
 }
 HOSPITAL = "RSUD Harapan"
+HOSPITAL_ALAMAT = "Jl. Contoh Raya No. 1, Kota Contoh"
+HOSPITAL_KOTA = "Kota Contoh"
 
 ICD10 = [
     "E11.9 — Diabetes Mellitus Tipe 2 tanpa komplikasi", "E11.65 — DM Tipe 2 dengan hiperglikemia",
@@ -176,6 +178,8 @@ def evaluate(p, nilai, jk):
         flag = "N"
     return flag, fmt_lab(v, p["desimal"])
 
+
+FLAG_KET = {"N": "N (Normal)", "H": "H (High)", "L": "L (Low)", "HH": "H (KRITIS)", "LL": "L (KRITIS)", "A": "A (Abnormal)"}
 
 FLAG_UI = {  # kode -> (label, kelas chip)
     "N": ("Normal", CHIP + "bg-success-container text-on-success-container"),

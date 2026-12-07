@@ -1,0 +1,121 @@
+{% extends "base.html" %}{% block title %}Pelaporan {{ o.no_order }}{% endblock %}
+{% import "_macros.html" as m with context %}
+{% block content %}
+<div class="flex flex-wrap items-start justify-between gap-4 no-print">
+  <div>
+    <h1 class="font-headline text-headline-lg text-light-on-surface">Hasil &amp; Pelaporan Resmi</h1>
+    <p class="font-body text-body-md text-light-on-surface-variant flex flex-wrap items-center gap-1.5">
+      <span>Order</span><a href="{{ url_for('samples.form', oid=o.id) }}" class="font-mono text-light-primary hover:underline">{{ o.no_order }}</a><span>•</span>
+      <span class="text-light-on-surface font-medium">{{ o.pasien }}</span><span>(RM {{ o.no_rm }} • {{ 'Laki-laki' if pt.jenis_kelamin == 'L' else 'Perempuan' }}, {{ pt.tgl_lahir|umur }} th)</span>
+      {% if o.prioritas != 'rutin' %}<span>•</span><span class="font-label text-label-sm px-2 py-0.5 rounded-sm bg-critical-container text-on-critical-container">{{ o.asal }} {{ PRIORITAS[o.prioritas].label }}</span>{% endif %}</p>
+  </div>
+  <div class="flex items-center gap-2">
+    {% if o.status == 'selesai' %}<a href="{{ url_for('results.cetak', oid=o.id) }}" target="_blank" class="btn btn-primary">{{ m.ico('print') }}<span>Cetak / Unduh PDF</span></a>
+    {% else %}<span class="btn btn-outline opacity-50 cursor-not-allowed" title="Tersedia setelah validasi akhir">{{ m.ico('print') }}<span>Cetak / Unduh PDF</span></span>{% endif %}
+  </div>
+</div>
+
+{% set tab_aktif = 'laporan' %}{% include "orders/_hasil_tabs.html" %}
+
+{% if terkirim %}<div class="no-print p-4 rounded-md bg-success-container border border-success text-on-success-container flex items-center justify-between gap-4">
+  <div class="flex items-center gap-2">{{ m.ico('verified', 22) }}<div><p class="font-title text-title-md">Laporan Resmi Terkirim</p>
+    <p class="font-body text-body-sm">Dikirim {{ L.dikirim_at|tgl }} {{ L.dikirim_at|jam }} WIB. Isian dikunci; untuk koreksi gunakan alur revisi hasil.</p></div></div>
+  <span class="font-mono text-mono-sm px-2.5 py-1 rounded-full bg-light-surface-container-lowest text-success border border-success">TERKIRIM</span></div>{% endif %}
+
+<form method="post" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  {{ m.csrf() }}
+  <div class="no-print lg:col-span-5 flex flex-col gap-4">
+    <article class="card p-6 flex flex-col gap-4">
+      <header class="flex items-center justify-between border-b border-light-outline-variant pb-3"><div>
+        <h2 class="font-headline text-headline-md text-light-on-surface">1. Identitas Tim &amp; Spesimen</h2>
+        <p class="font-body text-body-sm text-light-on-surface-variant">Terisi otomatis dari alur order; dapat diedit sebelum dikirim</p></div>
+        <span class="font-mono text-mono-sm px-2 py-0.5 rounded-sm bg-light-surface-container-low text-light-on-surface-variant border border-light-outline-variant">Kop RS v2</span></header>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <label class="flex flex-col gap-1 "><span class="font-label text-label-sm text-light-on-surface-variant">Dokter Penanggung Jawab</span>
+        <input type="text" name="dpjp" data-bind="dpjp" value="{{ L.dpjp }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input "></label>
+        <label class="flex flex-col gap-1 "><span class="font-label text-label-sm text-light-on-surface-variant">Dokter Pemeriksa / Operator</span>
+        <input type="text" name="pemeriksa" data-bind="pemeriksa" value="{{ L.pemeriksa }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input "></label>
+        <label class="flex flex-col gap-1 "><span class="font-label text-label-sm text-light-on-surface-variant">Petugas Laboratorium</span>
+        <input type="text" name="petugas" data-bind="petugas" value="{{ L.petugas }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input "></label>
+        <label class="flex flex-col gap-1 "><span class="font-label text-label-sm text-light-on-surface-variant">Analis</span>
+        <input type="text" name="analis" data-bind="analis" value="{{ L.analis }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input "></label>
+        <label class="flex flex-col gap-1 "><span class="font-label text-label-sm text-light-on-surface-variant">Dokter Konsultan</span>
+        <input type="text" name="konsultan" data-bind="konsultan" value="{{ L.konsultan }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input "></label>
+        <label class="flex flex-col gap-1 "><span class="font-label text-label-sm text-light-on-surface-variant">Asisten</span>
+        <input type="text" name="asisten" data-bind="asisten" value="{{ L.asisten }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input "></label>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-light-outline-variant">
+        <label class="flex flex-col gap-1 "><span class="font-label text-label-sm text-light-on-surface-variant">Tgl. Pemeriksaan</span>
+        <input type="text" name="tgl_periksa" data-bind="tgl_periksa" value="{{ L.tgl_periksa }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input font-mono "></label>
+        <label class="flex flex-col gap-1 "><span class="font-label text-label-sm text-light-on-surface-variant">Tgl. Hasil</span>
+        <input type="text" name="tgl_hasil" data-bind="tgl_hasil" value="{{ L.tgl_hasil }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input font-mono "></label>
+        <label class="flex flex-col gap-1 "><span class="font-label text-label-sm text-light-on-surface-variant">Nomor Spesimen</span>
+        <input type="text" name="no_spesimen" data-bind="no_spesimen" value="{{ L.no_spesimen }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input font-mono "></label>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <label class="flex flex-col gap-1 "><span class="font-label text-label-sm text-light-on-surface-variant">Jenis Spesimen</span>
+        <input type="text" name="jenis_spesimen" data-bind="jenis_spesimen" value="{{ L.jenis_spesimen }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input "></label>
+        <label class="flex flex-col gap-1 "><span class="font-label text-label-sm text-light-on-surface-variant">Jumlah Tabung / Potongan</span>
+        <input type="text" name="jumlah_spesimen" data-bind="jumlah_spesimen" value="{{ L.jumlah_spesimen }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input "></label>
+        <label class="flex flex-col gap-1 sm:col-span-2"><span class="font-label text-label-sm text-light-on-surface-variant">Diagnosa / Keterangan Klinis</span>
+        <input type="text" name="diagnosa" data-bind="diagnosa" value="{{ L.diagnosa }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input "></label>
+        <label class="flex flex-col gap-1 sm:col-span-2"><span class="font-label text-label-sm text-light-on-surface-variant">Faktor Risiko / Riwayat</span>
+        <input type="text" name="faktor_risiko" data-bind="faktor_risiko" value="{{ L.faktor_risiko }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input "></label>
+      </div>
+    </article>
+
+    <article class="card p-6 flex flex-col gap-3">
+      <header class="border-b border-light-outline-variant pb-2"><h2 class="font-headline text-headline-md text-light-on-surface">2. Pemeriksaan Spesimen</h2></header>
+      <label class="flex flex-col gap-1"><span class="font-label text-label-sm text-light-on-surface-variant">Deskripsi Spesimen</span>
+        <textarea name="makroskopik" data-bind="makroskopik" rows="3" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input">{{ L.makroskopik }}</textarea></label>
+      <label class="flex flex-col gap-1"><span class="font-label text-label-sm text-light-on-surface-variant">Proses Pemeriksaan</span>
+        <input type="text" name="proses" data-bind="proses" value="{{ L.proses }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input"></label>
+    </article>
+
+    <article class="card p-6 flex flex-col gap-3">
+      <header class="border-b border-light-outline-variant pb-2"><h2 class="font-headline text-headline-md text-light-on-surface">3. Hasil &amp; Kesimpulan</h2>
+        <p class="font-body text-body-sm text-light-on-surface-variant">Nilai hasil bersumber dari data tervalidasi dan tidak diubah di sini. Koreksi nilai lewat revisi hasil agar jejak audit terjaga.</p></header>
+      <div class="max-h-64 overflow-y-auto flex flex-col gap-1.5">
+        {% for gr in groups %}{% for r in gr.rows %}{% set res = r.res %}{% set krit = res and res.flag in ('HH','LL') %}
+        <div class="grid grid-cols-12 gap-2 items-center p-2 rounded {{ 'bg-critical-container border border-critical' if krit else 'bg-light-surface-container-low' }}">
+          <span class="col-span-5 font-body text-body-sm {{ 'font-semibold text-on-critical-container' if krit else 'font-medium' }}">{{ r.p.nama }}</span>
+          <span class="col-span-3 font-mono text-mono-sm tabular-nums text-right">{{ res.nilai if res else '-' }}</span>
+          <span class="col-span-4">{{ m.flag_chip(res.flag) if res else '' }}</span></div>{% endfor %}{% endfor %}
+      </div>
+      <div class="flex flex-col gap-2 pt-2 border-t border-light-outline-variant">
+        <span class="font-label text-label-lg text-light-on-surface">Kesimpulan / Interpretasi (3 poin)</span>
+        <label class="flex flex-col gap-1 "><span class="font-label text-label-sm text-light-on-surface-variant">Poin 1</span>
+        <input type="text" name="kesimpulan1" data-bind="kesimpulan1" value="{{ L.kesimpulan1 }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input "></label>
+        <label class="flex flex-col gap-1 "><span class="font-label text-label-sm text-light-on-surface-variant">Poin 2</span>
+        <input type="text" name="kesimpulan2" data-bind="kesimpulan2" value="{{ L.kesimpulan2 }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input "></label>
+        <label class="flex flex-col gap-1 "><span class="font-label text-label-sm text-light-on-surface-variant">Poin 3</span>
+        <input type="text" name="kesimpulan3" data-bind="kesimpulan3" value="{{ L.kesimpulan3 }}" maxlength="500" {{ '' if can_edit else 'readonly' }} class="input "></label>
+        <p class="font-body text-body-sm text-light-on-surface-variant">Draf kesimpulan dibuat otomatis dari flag hasil. Dokter wajib memeriksa dan menyesuaikan sebelum dikirim.</p>
+      </div>
+    </article>
+
+    <article class="card p-6 flex flex-col gap-3">
+      <header><h2 class="font-headline text-headline-md text-light-on-surface">4. Kirim Laporan Resmi</h2>
+        <p class="font-body text-body-sm text-light-on-surface-variant">Mode demo: pengiriman dicatat di log audit dan belum terhubung ke layanan eksternal.</p></header>
+      {% for k, t in [('kirim_rm','Rekam Medis Elektronik (SIMRS) &amp; portal dokter pengirim'),('kirim_satusehat','Sinkronisasi SATUSEHAT Kemenkes (FHIR DiagnosticReport)'),('kirim_pasien','Kirim salinan PDF ke email pasien')] %}
+      <label class="flex items-center gap-2.5 {{ 'cursor-pointer' if can_edit }}"><input type="checkbox" name="{{ k }}" {{ 'checked' if L[k] }} {{ '' if can_edit else 'disabled' }} class="rounded-sm border-light-outline text-light-primary focus:ring-light-primary">
+        <span class="font-body text-body-sm">{{ t|safe }}</span></label>{% endfor %}
+      <label class="flex flex-col gap-1"><span class="font-label text-label-sm text-light-on-surface-variant">Email penerima (untuk salinan pasien)</span>
+        <input type="email" name="email_kirim" value="{{ L.email_kirim }}" maxlength="120" {{ '' if can_edit else 'readonly' }} class="input" placeholder="nama@email.com"></label>
+      <footer class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-light-outline-variant">
+        {% if can_edit %}<button type="submit" name="aksi" value="draf" class="btn btn-outline">{{ m.ico('save') }}<span>Simpan Draf</span></button>{% endif %}
+        {% if can_kirim %}<button type="submit" name="aksi" value="kirim" class="btn btn-primary flex-1" onclick="return confirm('Validasi akhir dan kirim laporan resmi? Isian akan dikunci.')">{{ m.ico('send') }}<span>{{ 'Validasi Akhir &amp; Kirim Laporan'|safe if o.status == 'validasi1' else 'Kirim Laporan' }}</span></button>
+        {% elif not terkirim %}<span class="font-body text-body-sm text-light-on-surface-variant">Pengiriman dilakukan oleh dokter Sp.PK / admin.</span>{% endif %}
+      </footer>
+    </article>
+  </div>
+
+  <div class="lg:col-span-7 flex flex-col gap-2">
+    <div class="no-print flex items-center justify-between card px-4 py-2.5">
+      <div class="flex items-center gap-2">{{ m.ico('description', 18, 'text-light-primary') }}<span class="font-title text-title-md">Pratinjau Dokumen Resmi (Kop RS)</span></div>
+      <span class="font-label text-label-sm px-2.5 py-1 rounded-full {{ 'bg-success-container text-on-success-container' if terkirim else 'bg-warning-container text-on-warning-container' }}">{{ 'Terkirim' if terkirim else 'Menunggu Pengiriman' }}</span></div>
+    {% include "orders/_laporan_sheet.html" %}
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/laporan.js') }}"></script>{% endblock %}
