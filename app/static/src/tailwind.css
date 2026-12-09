@@ -31,9 +31,173 @@
   .section-h { @apply px-5 py-4 border-b border-light-outline-variant; }
 }
 
+/* Tema terang/gelap: token warna jadi variabel CSS. Kelas "dark" di <html> mengganti nilainya. */
+@layer base {
+  :root {
+    color-scheme: light;
+    --c-success: 15 123 78;
+    --c-on-success: 255 255 255;
+    --c-success-container: 220 252 231;
+    --c-on-success-container: 6 95 70;
+    --c-warning: 154 116 0;
+    --c-on-warning: 255 255 255;
+    --c-warning-container: 255 246 214;
+    --c-on-warning-container: 154 116 0;
+    --c-info: 3 105 161;
+    --c-on-info: 255 255 255;
+    --c-info-container: 224 242 254;
+    --c-on-info-container: 7 89 133;
+    --c-critical: 186 26 26;
+    --c-on-critical: 255 255 255;
+    --c-critical-container: 254 226 226;
+    --c-on-critical-container: 127 29 29;
+    --c-light-primary: 3 138 138;
+    --c-light-on-primary: 255 255 255;
+    --c-light-primary-container: 2 102 102;
+    --c-light-on-primary-container: 255 255 255;
+    --c-light-secondary: 0 179 179;
+    --c-light-on-secondary: 255 255 255;
+    --c-light-secondary-container: 230 247 247;
+    --c-light-on-secondary-container: 2 102 102;
+    --c-light-tertiary: 2 102 102;
+    --c-light-on-tertiary: 255 255 255;
+    --c-light-tertiary-container: 189 237 234;
+    --c-light-on-tertiary-container: 2 102 102;
+    --c-light-error: 186 26 26;
+    --c-light-on-error: 255 255 255;
+    --c-light-error-container: 255 218 214;
+    --c-light-on-error-container: 147 0 10;
+    --c-light-background: 246 248 249;
+    --c-light-on-background: 18 33 47;
+    --c-light-surface: 246 248 249;
+    --c-light-surface-dim: 227 232 235;
+    --c-light-surface-bright: 255 255 255;
+    --c-light-surface-container-lowest: 255 255 255;
+    --c-light-surface-container-low: 251 252 252;
+    --c-light-surface-container: 238 242 244;
+    --c-light-surface-container-high: 230 235 238;
+    --c-light-surface-container-highest: 216 221 226;
+    --c-light-on-surface: 18 33 47;
+    --c-light-surface-variant: 227 232 235;
+    --c-light-on-surface-variant: 93 107 120;
+    --c-light-outline: 140 152 163;
+    --c-light-outline-variant: 216 221 226;
+    --c-light-inverse-surface: 18 33 47;
+    --c-light-inverse-on-surface: 246 248 249;
+    --c-light-inverse-primary: 72 229 224;
+  }
+  :root.dark {
+    color-scheme: dark;
+    --c-success: 74 222 154;
+    --c-on-success: 6 40 27;
+    --c-success-container: 15 58 41;
+    --c-on-success-container: 167 243 208;
+    --c-warning: 245 196 81;
+    --c-on-warning: 42 31 0;
+    --c-warning-container: 58 46 8;
+    --c-on-warning-container: 255 216 102;
+    --c-info: 124 196 242;
+    --c-on-info: 5 40 61;
+    --c-info-container: 14 53 80;
+    --c-on-info-container: 190 227 250;
+    --c-critical: 255 138 128;
+    --c-on-critical: 59 10 7;
+    --c-critical-container: 74 21 18;
+    --c-on-critical-container: 255 201 196;
+    --c-light-primary: 59 196 192;
+    --c-light-on-primary: 4 48 47;
+    --c-light-primary-container: 94 211 207;
+    --c-light-on-primary-container: 4 48 47;
+    --c-light-secondary: 72 229 224;
+    --c-light-on-secondary: 4 48 47;
+    --c-light-secondary-container: 18 57 59;
+    --c-light-on-secondary-container: 143 240 236;
+    --c-light-tertiary: 125 220 216;
+    --c-light-on-tertiary: 4 48 47;
+    --c-light-tertiary-container: 22 74 76;
+    --c-light-on-tertiary-container: 165 243 239;
+    --c-light-error: 255 180 171;
+    --c-light-on-error: 105 0 5;
+    --c-light-error-container: 90 26 20;
+    --c-light-on-error-container: 255 218 214;
+    --c-light-background: 14 23 30;
+    --c-light-on-background: 228 236 240;
+    --c-light-surface: 14 23 30;
+    --c-light-surface-dim: 10 17 22;
+    --c-light-surface-bright: 36 54 66;
+    --c-light-surface-container-lowest: 21 34 43;
+    --c-light-surface-container-low: 25 40 50;
+    --c-light-surface-container: 28 45 56;
+    --c-light-surface-container-high: 36 54 66;
+    --c-light-surface-container-highest: 45 64 77;
+    --c-light-on-surface: 228 236 240;
+    --c-light-surface-variant: 36 54 66;
+    --c-light-on-surface-variant: 154 170 182;
+    --c-light-outline: 107 124 137;
+    --c-light-outline-variant: 43 62 75;
+    --c-light-inverse-surface: 228 236 240;
+    --c-light-inverse-on-surface: 18 33 47;
+    --c-light-inverse-primary: 3 138 138;
+  }
+  @media print {
+    :root.dark {
+    --c-success: 15 123 78;
+    --c-on-success: 255 255 255;
+    --c-success-container: 220 252 231;
+    --c-on-success-container: 6 95 70;
+    --c-warning: 154 116 0;
+    --c-on-warning: 255 255 255;
+    --c-warning-container: 255 246 214;
+    --c-on-warning-container: 154 116 0;
+    --c-info: 3 105 161;
+    --c-on-info: 255 255 255;
+    --c-info-container: 224 242 254;
+    --c-on-info-container: 7 89 133;
+    --c-critical: 186 26 26;
+    --c-on-critical: 255 255 255;
+    --c-critical-container: 254 226 226;
+    --c-on-critical-container: 127 29 29;
+    --c-light-primary: 3 138 138;
+    --c-light-on-primary: 255 255 255;
+    --c-light-primary-container: 2 102 102;
+    --c-light-on-primary-container: 255 255 255;
+    --c-light-secondary: 0 179 179;
+    --c-light-on-secondary: 255 255 255;
+    --c-light-secondary-container: 230 247 247;
+    --c-light-on-secondary-container: 2 102 102;
+    --c-light-tertiary: 2 102 102;
+    --c-light-on-tertiary: 255 255 255;
+    --c-light-tertiary-container: 189 237 234;
+    --c-light-on-tertiary-container: 2 102 102;
+    --c-light-error: 186 26 26;
+    --c-light-on-error: 255 255 255;
+    --c-light-error-container: 255 218 214;
+    --c-light-on-error-container: 147 0 10;
+    --c-light-background: 246 248 249;
+    --c-light-on-background: 18 33 47;
+    --c-light-surface: 246 248 249;
+    --c-light-surface-dim: 227 232 235;
+    --c-light-surface-bright: 255 255 255;
+    --c-light-surface-container-lowest: 255 255 255;
+    --c-light-surface-container-low: 251 252 252;
+    --c-light-surface-container: 238 242 244;
+    --c-light-surface-container-high: 230 235 238;
+    --c-light-surface-container-highest: 216 221 226;
+    --c-light-on-surface: 18 33 47;
+    --c-light-surface-variant: 227 232 235;
+    --c-light-on-surface-variant: 93 107 120;
+    --c-light-outline: 140 152 163;
+    --c-light-outline-variant: 216 221 226;
+    --c-light-inverse-surface: 18 33 47;
+    --c-light-inverse-on-surface: 246 248 249;
+    --c-light-inverse-primary: 72 229 224;
+    }
+  }
+}
+
 /* Dock navigasi mengambang: bar putih tanpa garis, tonjolan tengah menyatu, menu lingkaran */
-.dock { --k: 1; position: fixed; left: 0; right: 0; bottom: 16px; z-index: 50; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
-.dock-inner { position: relative; width: 100%; max-width: 1100px; height: 56px; }
+.dock { --k: 1; position: fixed; left: 0; right: 0; bottom: 16px; z-index: 50; display: flex; justify-content: center; padding: 0 8px; pointer-events: none; }
+.dock-inner { position: relative; width: 100%; height: 56px; }
 .dock-shape { position: absolute; inset: 0; pointer-events: auto;
   filter: drop-shadow(0 12px 26px rgba(18,33,47,.16)) drop-shadow(0 2px 5px rgba(18,33,47,.08)); }
 .dock-plate { position: absolute; bottom: 0; height: 56px; background: theme('colors.light-surface-container-lowest'); }
@@ -55,13 +219,13 @@
 .dock.is-open .dock-ico-close { display: inline-flex; }
 .dock-label { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); pointer-events: none; white-space: nowrap; }
 .dock-fan { position: absolute; left: 50%; bottom: 48px; width: 0; height: 0; }
-.dock-item { position: absolute; left: 0; top: 0; width: 56px; height: 56px; opacity: 0; pointer-events: none; text-decoration: none;
+.dock-item { position: absolute; left: 0; top: 0; width: 68px; height: 68px; opacity: 0; pointer-events: none; text-decoration: none;
   transform: translate(-50%, -50%) scale(.2);
   transition: transform .38s cubic-bezier(.34,1.4,.64,1) calc(var(--i) * 40ms), opacity .2s ease calc(var(--i) * 40ms); }
 .dock.is-open .dock-item { opacity: 1; pointer-events: auto; transform: translate(calc(-50% + var(--x) * var(--k)), calc(-50% + var(--y) * var(--k))) scale(1); }
 .dock-item.is-disabled { filter: grayscale(1); }
 .dock.is-open .dock-item.is-disabled { opacity: .4; pointer-events: none; }
-.dock-circle { width: 56px; height: 56px; border-radius: 9999px; display: grid; place-items: center;
+.dock-circle { width: 68px; height: 68px; border-radius: 9999px; display: grid; place-items: center;
   background: theme('colors.light-surface-container-lowest'); color: theme('colors.light-primary');
   box-shadow: 0 8px 20px rgba(18,33,47,.16), 0 0 0 0 rgba(72,229,224,0);
   transition: background .2s, color .2s, box-shadow .25s, transform .2s; }
@@ -70,20 +234,17 @@
   box-shadow: 0 8px 20px rgba(3,138,138,.35), 0 0 0 6px rgba(72,229,224,.35); transform: scale(1.08); }
 .dock-item:active .dock-circle { transform: scale(.96); }
 .dock-item:focus-visible { outline: none; }
-.dock-link { position: absolute; left: 50%; top: 50%; width: calc(110px * var(--k)); height: 30px; margin-top: -15px; transform-origin: 0 50%;
-  transform: rotate(var(--rot)) scaleX(0); opacity: 0; pointer-events: none; background: theme('colors.light-primary');
-  clip-path: polygon(0 20%, 50% 38%, 100% 20%, 100% 80%, 50% 62%, 0 80%);
-  transition: transform .25s cubic-bezier(.3,.9,.4,1), opacity .15s; }
-.dock-item:hover .dock-link, .dock-item:focus-visible .dock-link, .dock-item:active .dock-link { transform: rotate(var(--rot)) scaleX(1); opacity: 1; }
-.dock-circle { position: relative; z-index: 1; }
+:root.dark .dock-circle { background: rgb(var(--c-light-surface-container-high)); box-shadow: 0 8px 20px rgba(0,0,0,.45), inset 0 0 0 1px rgb(var(--c-light-outline-variant)); }
+:root.dark .dock-item:hover .dock-circle, :root.dark .dock-item:focus-visible .dock-circle, :root.dark .dock-item:active .dock-circle { background: rgb(var(--c-light-primary)); box-shadow: 0 8px 20px rgba(0,0,0,.45), 0 0 0 6px rgba(72,229,224,.3); }
+:root.dark .dock-item.is-active .dock-circle { background: rgb(var(--c-light-primary)); }
 
 .dock-item.is-active .dock-circle { background: theme('colors.light-primary'); color: theme('colors.light-on-primary'); }
-.dock-item.is-active .dock-scrim { position: fixed; inset: 0; z-index: 45; background: rgba(246,248,249,.55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+.dock-scrim { position: fixed; inset: 0; z-index: 45; background: rgb(var(--c-light-background) / .55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
   opacity: 0; pointer-events: none; transition: opacity .25s; }
 .dock-scrim.is-open { opacity: 1; pointer-events: auto; }
 @media (max-width: 520px) {
-  .dock { --k: .85; }
-  .dock-item, .dock-circle { width: 48px; height: 48px; }
+  .dock { --k: .83; }
+  .dock-item, .dock-circle { width: 56px; height: 56px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dock-item, .dock-circle, .dock-btn, .dock-scrim { transition: none; }

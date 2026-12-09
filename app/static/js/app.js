@@ -100,3 +100,15 @@ document.addEventListener("keydown", function (e) { if (e.key === "Escape") togg
     recalc();
   }
 })();
+
+function toggleTheme() {
+  var root = document.documentElement, dark = !root.classList.contains("dark");
+  root.classList.toggle("dark", dark);
+  try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch (e) {}
+}
+document.addEventListener("click", function (e) {
+  Array.prototype.forEach.call(document.querySelectorAll("details.profile[open]"), function (d) { if (!d.contains(e.target)) d.removeAttribute("open"); });
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") Array.prototype.forEach.call(document.querySelectorAll("details.profile[open]"), function (d) { d.removeAttribute("open"); });
+});
