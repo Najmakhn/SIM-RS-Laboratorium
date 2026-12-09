@@ -1,10 +1,15 @@
 /* SIMRS Lab — interaksi umum (tanpa framework) */
 function toggleSemicircleNav(open) {
-  var closed = document.getElementById("nav-dock-closed"), popup = document.getElementById("nav-popup-open"), btn = document.getElementById("btn-open-nav");
-  if (!closed || !popup) return;
-  closed.classList.toggle("hidden", open);
-  popup.classList.toggle("hidden", !open);
-  if (btn) btn.setAttribute("aria-expanded", String(open));
+  var dock = document.getElementById("dock"); if (!dock) return;
+  if (typeof open !== "boolean") open = !dock.classList.contains("is-open");
+  var scrim = document.getElementById("dock-scrim"), fan = document.getElementById("nav-popup-open"), btn = document.getElementById("btn-open-nav");
+  dock.classList.toggle("is-open", open);
+  if (scrim) scrim.classList.toggle("is-open", open);
+  if (fan) {
+    fan.setAttribute("aria-hidden", String(!open));
+    Array.prototype.forEach.call(fan.querySelectorAll("a.dock-item:not(.is-disabled)"), function (a) { a.tabIndex = open ? 0 : -1; });
+  }
+  if (btn) { btn.setAttribute("aria-expanded", String(open)); btn.setAttribute("aria-label", open ? "Tutup menu navigasi" : "Buka menu navigasi"); }
 }
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") toggleSemicircleNav(false); });
 

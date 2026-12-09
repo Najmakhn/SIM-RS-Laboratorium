@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Masuk — SIMRS Lab</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}"></head>
+<body class="bg-light-background text-light-on-background font-body min-h-screen antialiased">
+{% import "_macros.html" as m with context %}
+<div class="min-h-screen grid lg:grid-cols-2">
+  <section class="hidden lg:flex bg-light-primary text-light-on-primary flex-col justify-between relative overflow-hidden">
+    <div class="p-10 relative z-10">
+      <div class="flex items-center gap-3"><div class="w-10 h-10 rounded-md bg-black/20 flex items-center justify-center">{{ m.ico('monitor_heart', 22) }}</div>
+        <span class="font-title text-title-lg">SIMRS Lab</span></div>
+      <h1 class="font-display text-display-lg mt-16 max-w-md">Dari order dokter sampai hasil tervalidasi.</h1>
+      <p class="font-body text-body-lg mt-3 max-w-md text-light-on-primary/90">Instalasi Laboratorium: antrian bersuara, sampel berbarcode, validasi 2 tahap, billing, dan mutu analitik dalam satu aplikasi.</p>
+    </div>
+    <img src="{{ url_for('static', filename='img/hero-lab.jpg') }}" alt="" class="w-full object-cover object-right max-h-[420px]">
+  </section>
+  <section class="flex items-center justify-center p-6">
+    <form method="post" class="w-full max-w-sm card p-7 flex flex-col gap-4">
+      {{ m.csrf() }}
+      <div><h2 class="font-headline text-headline-md text-light-on-surface">Masuk</h2>
+        <p class="font-body text-body-md text-light-on-surface-variant">Gunakan akun petugas laboratorium.</p></div>
+      {% for cat, msg in get_flashed_messages(with_categories=true) %}
+        <div role="alert" class="px-3 py-2 rounded bg-critical-container text-on-critical-container font-body text-body-sm">{{ msg }}</div>{% endfor %}
+      <label class="flex flex-col gap-1.5"><span class="lbl">Username</span><input class="input" name="username" autofocus required autocomplete="username"></label>
+      <label class="flex flex-col gap-1.5"><span class="lbl">Password</span><input class="input" type="password" name="password" required autocomplete="current-password"></label>
+      <button class="btn btn-primary py-2.5 text-label-lg">Masuk</button>
+      <div class="rounded bg-light-surface-container-low border border-light-outline-variant p-3 font-body text-body-sm text-light-on-surface-variant">
+        <p class="font-label text-label-md text-light-on-surface mb-1">Akun demo</p>
+        <p class="font-mono text-mono-sm leading-5">admin / admin123<br>analis / analis123<br>dokter / dokter123<br>kasir / kasir123<br>patologi / patologi123</p></div>
+    </form>
+  </section>
+</div></body></html>

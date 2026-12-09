@@ -32,9 +32,9 @@
       {% set tone = {'success': 'bg-success-container text-on-success-container', 'warning': 'bg-warning-container text-on-warning-container', 'critical': 'bg-critical-container text-on-critical-container', 'info': 'bg-info-container text-on-info-container'}[c.kind] %}
       <div class="rounded-md border border-light-outline-variant p-3"><div class="flex items-center justify-between"><span class="font-label text-label-md">{{ c.analit }}</span><span class="px-2 py-0.5 rounded-full font-label text-label-sm {{ tone }}">{{ c.label }}</span></div>
         <svg viewBox="0 0 {{ c.W }} {{ c.H }}" class="w-full mt-2" role="img" aria-label="Grafik Levey-Jennings {{ c.analit }}">
-          {% for k, y in c.lines.items() %}<line x1="0" x2="{{ c.W }}" y1="{{ y }}" y2="{{ y }}" stroke="{{ '#2D4CC8' if k == 0 else '#BA1A1A' if k|abs == 3 else '#B45309' if k|abs == 2 else '#E2E6F3' }}" stroke-width="{{ 1.2 if k == 0 else 1 }}" {{ 'stroke-dasharray="4 3"' if k != 0 }}/>{% endfor %}
-          <polyline points="{{ c.path }}" fill="none" stroke="#3E63DD" stroke-width="1.6"/>
-          {% for x, y, bad in c.points %}<circle cx="{{ x }}" cy="{{ y }}" r="{{ 3 if bad else 2 }}" fill="{{ '#BA1A1A' if bad else '#2D4CC8' }}"/>{% endfor %}</svg>
+          {% for k, y in c.lines.items() %}<line x1="0" x2="{{ c.W }}" y1="{{ y }}" y2="{{ y }}" stroke="{{ '#038A8A' if k == 0 else '#BA1A1A' if k|abs == 3 else '#9A7400' if k|abs == 2 else '#D8DDE2' }}" stroke-width="{{ 1.2 if k == 0 else 1 }}" {{ 'stroke-dasharray="4 3"' if k != 0 }}/>{% endfor %}
+          <polyline points="{{ c.path }}" fill="none" stroke="#026666" stroke-width="1.6"/>
+          {% for x, y, bad in c.points %}<circle cx="{{ x }}" cy="{{ y }}" r="{{ 3 if bad else 2 }}" fill="{{ '#BA1A1A' if bad else '#038A8A' }}"/>{% endfor %}</svg>
         <p class="font-mono text-mono-sm text-light-on-surface-variant mt-1">Terakhir {{ c.last }} • mean {{ c.mean }}</p></div>{% endfor %}</div>
     {% if g.user.role in ('admin','analis') %}<form method="post" action="{{ url_for('reports.qc_simpan') }}" class="no-print px-5 pb-4 flex flex-wrap items-end gap-2">{{ m.csrf() }}
       <label><span class="lbl">Input QC hari ini</span><select name="analit" class="input input-sm mt-1 w-auto">{% for c in charts %}<option>{{ c.analit }}</option>{% endfor %}</select></label>

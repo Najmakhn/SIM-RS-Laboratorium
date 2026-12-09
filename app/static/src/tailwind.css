@@ -31,6 +31,65 @@
   .section-h { @apply px-5 py-4 border-b border-light-outline-variant; }
 }
 
+/* Dock navigasi mengambang: bar putih tanpa garis, tonjolan tengah menyatu, menu lingkaran */
+.dock { --k: 1; position: fixed; left: 0; right: 0; bottom: 16px; z-index: 50; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
+.dock-inner { position: relative; width: 100%; max-width: 1100px; height: 56px; }
+.dock-shape { position: absolute; inset: 0; pointer-events: auto;
+  filter: drop-shadow(0 12px 26px rgba(18,33,47,.16)) drop-shadow(0 2px 5px rgba(18,33,47,.08)); }
+.dock-plate { position: absolute; bottom: 0; height: 56px; background: theme('colors.light-surface-container-lowest'); }
+.dock-plate-l { left: 0; width: calc(50% - 54px); border-radius: 28px 0 0 28px; }
+.dock-plate-r { right: 0; width: calc(50% - 54px); border-radius: 0 28px 28px 0; }
+.dock-notch { position: absolute; bottom: 0; left: 50%; margin-left: -56px; }
+.dock-notch path { fill: theme('colors.light-surface-container-lowest'); }
+.dock-side { position: absolute; bottom: 0; height: 56px; display: flex; align-items: center; gap: 12px; max-width: calc(50% - 68px); overflow: hidden; pointer-events: auto; }
+.dock-side-l { left: 24px; }
+.dock-side-r { right: 24px; }
+.dock-btn { position: absolute; left: 50%; bottom: 20px; width: 56px; height: 56px; margin-left: -28px; border-radius: 9999px; border: 0; cursor: pointer; pointer-events: auto;
+  display: grid; place-items: center; background: theme('colors.light-primary'); color: theme('colors.light-on-primary');
+  box-shadow: 0 6px 16px rgba(3,138,138,.35); transition: transform .2s, box-shadow .25s, background .2s; }
+.dock-btn:hover { transform: scale(1.06); box-shadow: 0 6px 16px rgba(3,138,138,.4), 0 0 0 6px rgba(72,229,224,.3); }
+.dock-btn:active { transform: scale(.96); }
+.dock-btn:focus-visible { outline: 2px solid theme('colors.light-primary'); outline-offset: 4px; }
+.dock-ico-close { display: none; }
+.dock.is-open .dock-ico-open { display: none; }
+.dock.is-open .dock-ico-close { display: inline-flex; }
+.dock-label { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); pointer-events: none; white-space: nowrap; }
+.dock-fan { position: absolute; left: 50%; bottom: 48px; width: 0; height: 0; }
+.dock-item { position: absolute; left: 0; top: 0; width: 56px; height: 56px; opacity: 0; pointer-events: none; text-decoration: none;
+  transform: translate(-50%, -50%) scale(.2);
+  transition: transform .38s cubic-bezier(.34,1.4,.64,1) calc(var(--i) * 40ms), opacity .2s ease calc(var(--i) * 40ms); }
+.dock.is-open .dock-item { opacity: 1; pointer-events: auto; transform: translate(calc(-50% + var(--x) * var(--k)), calc(-50% + var(--y) * var(--k))) scale(1); }
+.dock-item.is-disabled { filter: grayscale(1); }
+.dock.is-open .dock-item.is-disabled { opacity: .4; pointer-events: none; }
+.dock-circle { width: 56px; height: 56px; border-radius: 9999px; display: grid; place-items: center;
+  background: theme('colors.light-surface-container-lowest'); color: theme('colors.light-primary');
+  box-shadow: 0 8px 20px rgba(18,33,47,.16), 0 0 0 0 rgba(72,229,224,0);
+  transition: background .2s, color .2s, box-shadow .25s, transform .2s; }
+.dock-item:hover .dock-circle, .dock-item:focus-visible .dock-circle, .dock-item:active .dock-circle {
+  background: theme('colors.light-primary'); color: theme('colors.light-on-primary');
+  box-shadow: 0 8px 20px rgba(3,138,138,.35), 0 0 0 6px rgba(72,229,224,.35); transform: scale(1.08); }
+.dock-item:active .dock-circle { transform: scale(.96); }
+.dock-item:focus-visible { outline: none; }
+.dock-link { position: absolute; left: 50%; top: 50%; width: calc(110px * var(--k)); height: 30px; margin-top: -15px; transform-origin: 0 50%;
+  transform: rotate(var(--rot)) scaleX(0); opacity: 0; pointer-events: none; background: theme('colors.light-primary');
+  clip-path: polygon(0 20%, 50% 38%, 100% 20%, 100% 80%, 50% 62%, 0 80%);
+  transition: transform .25s cubic-bezier(.3,.9,.4,1), opacity .15s; }
+.dock-item:hover .dock-link, .dock-item:focus-visible .dock-link, .dock-item:active .dock-link { transform: rotate(var(--rot)) scaleX(1); opacity: 1; }
+.dock-circle { position: relative; z-index: 1; }
+
+.dock-item.is-active .dock-circle { background: theme('colors.light-primary'); color: theme('colors.light-on-primary'); }
+.dock-item.is-active .dock-scrim { position: fixed; inset: 0; z-index: 45; background: rgba(246,248,249,.55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  opacity: 0; pointer-events: none; transition: opacity .25s; }
+.dock-scrim.is-open { opacity: 1; pointer-events: auto; }
+@media (max-width: 520px) {
+  .dock { --k: .85; }
+  .dock-item, .dock-circle { width: 48px; height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-item, .dock-circle, .dock-btn, .dock-scrim { transition: none; }
+}
+@media print { .dock, .dock-scrim { display: none !important; } }
+
 /* Material Symbols (subset lokal) */
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
