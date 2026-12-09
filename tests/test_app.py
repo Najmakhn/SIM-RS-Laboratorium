@@ -55,7 +55,7 @@ def status(app, oid):
 def test_semua_halaman_terbuka():
     app, c = make()
     for u in ["/", "/orders/", "/orders/?status=menunggu&q=Rina", "/orders/baru", "/samples/", "/results/", "/patients/", "/patients/?q=3273",
-              "/patients/baru", "/patients/1", "/master/tests", "/master/tests/1", "/master/tests/baru", "/master/doctors", "/master/users",
+              "/patients/baru", "/patients/1", "/patients/1/edit", "/master/tests", "/master/tests/1", "/master/tests/baru", "/master/doctors", "/master/users",
               "/billing/", "/billing/?periode=semua&status=lunas", "/billing/1", "/reports/", "/reports/?periode=7hari", "/reports/export.xlsx",
               "/search?q=Budi", "/orders/1/laporan", "/antrian", "/api/queue", "/api/patients?q=a"]:
         assert c.get(u).status_code == 200, u

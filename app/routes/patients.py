@@ -93,7 +93,7 @@ def edit(pid):
             return redirect(url_for("patients.index"))
         [flash(e, "danger") for e in err]
         return render_template("patients/form.html", p={**d, "id": pid}, mode="edit", no_rm=p["no_rm"])
-    return render_template("patients/form.html", p=p, mode="edit", no_rm=p["no_rm"])
+    return render_template("patients/form.html", p=dict(p), mode="edit", no_rm=p["no_rm"])
 
 
 @bp.route("/<int:pid>/hapus", methods=["POST"])
