@@ -26,6 +26,10 @@ header + dock menu setengah lingkaran, dashboard, antrian bersuara, sampel per t
 
 Tambahan: billing (diskon, bayar sebagian/DP, kuitansi), laporan (TAT, pendapatan, sampel ditolak, nilai kritis, ekspor **Excel**, cetak PDF), inventaris reagen, **QC Levey-Jennings** (aturan Westgard), master data (pemeriksaan + parameter + rumus, dokter, pasien dengan deteksi NIK ganda), **pengguna & hak akses (RBAC 5 peran)** dan audit log.
 
+### Asisten penggunaan
+
+Klik **Asisten** di dock bawah untuk bertanya tentang halaman, menu, dan alur kerja, atau pilih panduan interaktif untuk menyorot kontrol yang relevan. Asisten berjalan offline menggunakan panduan bawaan; pertanyaan tidak dikirim ke layanan AI eksternal. Jangan masukkan data pasien. Asisten hanya membantu penggunaan aplikasi dan bukan untuk saran klinis.
+
 ## Menjalankan
 
 Butuh Python 3.9+.

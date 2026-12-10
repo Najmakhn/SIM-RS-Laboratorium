@@ -4,7 +4,7 @@
 <div class="no-print flex justify-between items-center"><h1 class="font-headline text-headline-lg">Kuitansi Pembayaran</h1>
   <div class="flex gap-2"><button onclick="window.print()" class="btn btn-primary">{{ m.ico('print') }}Cetak</button><a href="{{ url_for('billing.detail', bid=b.id) }}" class="btn btn-outline">Kembali</a></div></div>
 <article class="print-area card max-w-[640px] w-full mx-auto p-8 bg-white">
-  <header class="flex items-center justify-between pb-3 border-b-2 border-light-primary"><div class="flex items-center gap-2 text-light-primary">{{ m.ico('monitor_heart', 28) }}<b class="font-headline text-title-lg">{{ HOSPITAL|upper }}</b></div>
+  <header class="flex items-center justify-between pb-3 border-b-2 border-light-primary"><div class="flex items-center gap-2 text-light-primary"><img src="{{ url_for('static', filename='img/logo-kemenkes.png') }}" alt="Logo Kementerian Kesehatan" class="w-[54px] h-10 object-contain"><b class="font-headline text-title-lg">{{ HOSPITAL|upper }}</b></div>
     <div class="text-right font-mono text-mono-sm">{{ b.no_order }}<br>{{ pays[-1].waktu if pays else '' }}</div></header>
   <h2 class="font-headline text-title-lg text-center my-4">KUITANSI</h2>
   <p class="font-body text-body-md">Telah diterima dari <b>{{ b.pasien }}</b> ({{ b.no_rm }}, {{ b.penjamin }}) pembayaran jasa laboratorium:</p>

@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}"></head>
 <body class="bg-light-primary text-light-on-primary font-body min-h-screen antialiased">
 <div class="min-h-screen flex flex-col p-8 gap-6">
-  <header class="flex items-center justify-between"><div class="flex items-center gap-3"><span class="material-symbols-outlined text-[36px]">monitor_heart</span>
+  <header class="flex items-center justify-between"><div class="flex items-center gap-3"><img src="{{ url_for('static', filename='img/logo-kemenkes.png') }}" alt="Logo Kementerian Kesehatan" class="w-[62px] h-12 object-contain">
     <div><p class="font-headline text-headline-md leading-tight">{{ HOSPITAL }}</p><p class="font-body text-body-md text-light-on-primary/80">Antrian Instalasi Laboratorium</p></div></div>
     <p id="clock" class="font-mono text-[32px] tabular-nums">--:--</p></header>
   <main class="flex-1 grid lg:grid-cols-3 gap-6">

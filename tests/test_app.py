@@ -62,6 +62,20 @@ def test_semua_halaman_terbuka():
     assert c.get("/orders/999/hasil").status_code == 404
 
 
+def test_asisten_dr_labi_tersedia_offline_di_dock():
+    app, c = make()
+    html = c.get("/").get_data(as_text=True)
+    assert 'id="btn-dr-assistant"' in html
+    assert ">Asisten</span>" in html
+    assert "launcherSelector: '#btn-dr-assistant'" in html
+    assert "endpoint: ''" in html
+    assistant_js = c.get("/static/js/dr-assistant.js")
+    assert assistant_js.status_code == 200
+    assistant_js = assistant_js.get_data(as_text=True)
+    assert "Siap Membantu dan Siap Menolong" in assistant_js
+    assert "mix-blend-mode:multiply" in assistant_js
+
+
 def test_login_csrf_dan_halaman_publik():
     app = create_app({"DATABASE": str(Path(tempfile.mkdtemp()) / "t.db"), "TESTING": True})
     c = app.test_client()

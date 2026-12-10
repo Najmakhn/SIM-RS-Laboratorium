@@ -18,7 +18,7 @@
   <header class="no-print flex flex-wrap items-center justify-between gap-4">
     <div class="flex items-center gap-6 flex-1 min-w-0">
       <a href="{{ url_for('dashboard.index') }}" class="flex items-center gap-3 shrink-0">
-        <div class="w-10 h-10 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm">{{ m.ico('monitor_heart', 22) }}</div>
+        <img src="{{ url_for('static', filename='img/logo-kemenkes.png') }}" alt="Logo Kementerian Kesehatan" class="w-[54px] h-10 object-contain shrink-0">
         <div><span class="font-title text-title-md text-light-on-surface block leading-tight">SIMRS Lab</span>
           <span class="font-body text-body-sm text-light-on-surface-variant block leading-tight">Instalasi Lab</span></div>
       </a>
@@ -102,7 +102,10 @@
     </div>
     <div class="dock-side dock-side-r">
       <span class="hidden md:inline font-body text-body-sm text-light-on-surface-variant whitespace-nowrap">{{ tgl_footer }}</span>
-      <span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-primary font-label text-label-sm whitespace-nowrap">MODE DEMO</span>
+      <button type="button" id="btn-dr-assistant" aria-label="Buka Asisten Dr. Labi" aria-expanded="false" title="Tanya Dr. Labi"
+         class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-surface-container-lowest text-light-primary font-label text-label-sm whitespace-nowrap hover:bg-light-secondary-container">
+        <span class="font-bold">Dr</span><span>Asisten</span></button>
+      <span class="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-primary font-label text-label-sm whitespace-nowrap">MODE DEMO</span>
     </div>
     <nav id="nav-popup-open" class="dock-fan" aria-label="Menu Utama" aria-hidden="true">
       {% for key, label, icon, href, x, y in items %}
@@ -120,5 +123,26 @@
 <script src="{{ url_for('static', filename='vendor/qrcode.js') }}"></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 {% block scripts %}{% endblock %}
+<script>
+window.DR_ASSISTANT_CONFIG = {
+  endpoint: '',
+  hospital: {{ HOSPITAL|tojson }},
+  bottom: 0,
+  right: 16,
+  launcherSelector: '#btn-dr-assistant',
+  routes: {
+    dashboard: {{ url_for('dashboard.index')|tojson }},
+    order: {{ url_for('orders.index')|tojson }},
+    orderbaru: {{ (url_for('orders.baru') if g.user.role in ('admin','dokter','analis','kasir') else '')|tojson }},
+    sampel: {{ (url_for('samples.index') if can('sampel') else '')|tojson }},
+    hasil: {{ (url_for('results.index') if can('hasil') else '')|tojson }},
+    billing: {{ (url_for('billing.index') if can('billing') else '')|tojson }},
+    master: {{ url_for('master.tests')|tojson }},
+    laporan: {{ url_for('reports.index')|tojson }},
+    pasien: {{ url_for('patients.index')|tojson }}
+  }
+};
+</script>
+<script src="{{ url_for('static', filename='js/dr-assistant.js') }}" defer></script>
 </body>
 </html>

@@ -53,7 +53,7 @@ body{margin:0;background:var(--bg);color:#fff;font-family:"Bricolage Grotesque",
 <div class="shade" id="shade"></div>
 <div class="ring" id="r1"></div><div class="ring" id="r2"></div>
 <div class="hint" id="hint">Scroll untuk memutar fokus</div>
-<div class="name" id="name"><h1>SIMRS Lab</h1><p>Laboratorium Patologi</p><button class="open" id="open" type="button" tabindex="-1">Masuk</button></div>
+<div class="name" id="name"><img src="{{ url_for('static', filename='img/logo-kemenkes.png') }}" alt="Logo Kementerian Kesehatan" style="width:min(35vw, 220px);max-height:18vh;object-fit:contain;margin-bottom:1.5rem"><h1>SIMRS Lab</h1><p>Laboratorium Patologi</p><button class="open" id="open" type="button" tabindex="-1">Masuk</button></div>
 
 <div class="knob" aria-hidden="true"><span id="pct">Fokus 0%</span>
 <svg viewBox="0 0 60 60"><defs><radialGradient id="kg" cx=".3" cy=".25" r=".95"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient></defs><g id="knobg"><circle cx="30" cy="30" r="28" fill="#000"/><circle cx="30" cy="30" r="26" fill="none" stroke="#3d3d3d" stroke-width="4" stroke-dasharray="1.8 1.7"/><circle cx="30" cy="30" r="21" fill="#1b1b1b"/><rect x="28.5" y="11" width="3" height="9" rx="1.5" fill="#d4d4d4"/></g><circle cx="30" cy="30" r="28" fill="url(#kg)"/></svg></div>
